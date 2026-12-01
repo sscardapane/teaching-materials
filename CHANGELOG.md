@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-01
+
+> [!note] Written by Claude (2026-12-01)
+
+- The four exam slides of NNDS Lecture 0 (*Oral exam* and the three research
+  project slides) moved to `shared/slides/exam.tex`; NNDS Lecture 0 renders
+  pixel-identical. New NN deck `NN2627_Exam` (title page plus the same four
+  slides), exported to `pdf/nn/NN2627_Exam.pdf` at Simone's request.
+
 ## 2026-11-27
 
 > [!note] Written by Claude (2026-11-27)
