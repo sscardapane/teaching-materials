@@ -4,7 +4,8 @@
     "NN2627_Exam",
     "NN2627_Linear_models",
     "NN2627_MLPs",
-    "NN2627_Transformers"
+    "NN2627_Transformers",
+    "NN2627_Modern_transformers"
   ],
   "nnds": [
     "Lecture_0_about_the_course",

@@ -1,0 +1,22 @@
+\documentclass[xcolor=x11names,compress,10pt,unknownkeysallowed,aspectratio=169]{beamer}
+\usetheme{NN26}
+\input{nn-content.tex}
+% Same content as the NNDS deck (shared/slides/modern-transformers.tex, with
+% relative-positions.tex), unified on 2026-12-01.
+\usetikzlibrary{arrows.meta,calc,decorations.pathreplacing}
+\let\eqnmarkbox\undefined
+\let\annotate\undefined
+\usepackage{annotate-equations}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\title{Modern transformers}
+\author[D. Comminiello \& S. Scardapane]{Danilo Comminiello and Simone Scardapane}
+\date{}
+\graphicspath{{assets/}{../../shared/assets/}}
+\begin{document}
+{\usebackgroundtemplate{
+    \vbox to \paperheight{\hbox to \paperwidth{\hfil\includegraphics[keepaspectratio,width=\textwidth]{cover.jpg}\hfil}\vfil}}
+\frame[plain]{\titlepage}}
+
+\input{../../shared/slides/modern-transformers.tex}
+\end{document}

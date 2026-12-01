@@ -7,10 +7,10 @@
 \begin{frame}{Relative positional embeddings}
     \setlength{\parskip}{6pt}
 
-    \NNDSorNN{Instead of adding positional embeddings to $\vc{X}$, we can use}{Another possibility is} \myalert{relative positional embeddings}: we
+    Instead of adding positional embeddings to $\vc{X}$, we can use \myalert{relative positional embeddings}: we
     modify the attention function to make it depend on the distance $t-t'$
     between tokens, as in the weight $\alpha(\vc{x}_t,\vc{x}_{t'},t'-t)$ of
-    the non-local networks\NNDSorNN{ of the last lecture}{}. Nothing is added to $\vc{X}$, and position enters
+    the non-local networks of the last lecture. Nothing is added to $\vc{X}$, and position enters
     every attention layer.
 
     \begin{columns}[T,onlytextwidth]
@@ -267,7 +267,7 @@
     layer, repeated through the stack.
 
     The RoPE layers handle word order among nearby tokens, often restricted to
-    a window of recent tokens\NNDSorNN{ (later in this lecture)}{}. The NoPE layers retrieve from the
+    a window of recent tokens (later in this lecture). The NoPE layers retrieve from the
     whole context, with no rotation angle that was never seen in training.
     Examples: Llama 4, Command A, SmolLM3.
 

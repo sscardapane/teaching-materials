@@ -149,7 +149,7 @@
 
     Something of the encoder remains: the prompt is known in advance, so the
     model processes all its tokens in a single parallel pass (the
-    \myalert{prefill} stage\NNDSorNN{, next lecture}{}), and only the output is
+    \myalert{prefill} stage, next lecture), and only the output is
     generated one token at a time.
 
     \SlideSource{Brown et al. (2020), \href{https://arxiv.org/abs/2005.14165}{\textit{Language models are few-shot learners}}, NeurIPS.}
@@ -274,7 +274,7 @@
     {\footnotesize\color{black!60} $^1$ We could also combine the two ideas, with a
         weight $\alpha(\vc{x}_t,\vc{x}_{t'},t'-t)$ that depends on both the tokens and
         their offset. We will return to this with \textit{relative positional
-            embeddings}\NNDSorNN{ in the next lecture}{}.\par}
+            embeddings} in the next lecture.\par}
 
     \SlideSource{Wang et al. (2018), \href{https://arxiv.org/abs/1711.07971}{\textit{Non-local Neural Networks}}, CVPR.}
 
@@ -779,7 +779,7 @@
     matrices, $(B,h,T,T)$ numbers. PyTorch's
     \pythoninline{F.scaled_dot_product_attention} (with
     \pythoninline{is_causal=True}) gives the same result computing $\vc{A}$
-    block by block, without storing it\NNDSorNN{ (next lecture)}{}.
+    block by block, without storing it (next lecture).
 
 \end{frame}
 
@@ -1177,13 +1177,9 @@
     \vspace{0.6em}
 
     Rotating queries and keys in a similar way gives
-    \myalert{rotary embeddings} (RoPE)\NNDSorNN{, in the next lecture}{, shortly}.
+    \myalert{rotary embeddings} (RoPE), in the next lecture.
 
 \end{frame}
-
-\ifNNcourse
-\input{../../shared/slides/relative-positions.tex}
-\fi
 
 \subsection{The complete transformer model}
 
@@ -1246,7 +1242,7 @@
                 \textbf{\color{draworange!70!black}Generation is sequential}
 
                 Each new token needs a forward pass over all the previous
-                ones. Caching their keys and values helps\NNDSorNN{ (next lecture)}{}.
+                ones. Caching their keys and values helps (next lecture).
             \end{tcolorbox}
         \end{column}
     \end{columns}
@@ -1384,7 +1380,7 @@
     trainable tokens added like the class token and discarded at the output. Another fix adds an extra score to each head's
     softmax, fixed at zero (a $+1$ in the denominator) or trainable as in
     gpt-oss, so the weights on the tokens can sum to less than one. Sinks
-    matter for long contexts\NNDSorNN{ (next lecture)}{}.
+    matter for long contexts (next lecture).
 
     \SlideSource{Xiao et al. (2024), \textit{Efficient streaming language models with attention sinks}, ICLR; Darcet et al. (2024), \textit{Vision transformers need registers}, ICLR; E. Miller (2023), \textit{Attention is off by one}; OpenAI (2025), \textit{gpt-oss model card}.}
 
@@ -1627,9 +1623,9 @@
     (e.g., \myalert{FlashAttention}) process the keys in chunks, keeping a
     running maximum and a running denominator of the softmax, and normalize
     only at the end. During generation, the keys and values of past tokens
-    are stored in a \myalert{KV cache} instead of being recomputed.\NNDSorNN{
+    are stored in a \myalert{KV cache} instead of being recomputed.
 
-        Both are the starting point of the next lecture.}{}
+    Both are the starting point of the next lecture.
 
 \end{frame}
 
@@ -1657,7 +1653,7 @@
                 \textbf{\color{darkgreen}Graphs}\par
                 \RaggedRight
                 Nodes become tokens, and the connectivity enters through
-                positional embeddings or biases on the \NNDSorNN{attention scores}{scores, as in ALiBi}.
+                positional embeddings or biases on the attention scores.
             \end{tcolorbox}
         \end{column}
         \begin{column}{0.32\textwidth}
@@ -1883,10 +1879,10 @@
         \item \href{https://jalammar.github.io/illustrated-transformer/}{The Illustrated Transformer}.
         \item \href{https://srush.github.io/raspy/}{Thinking Like Transformers}, for intuitions about how transformers can implement algorithms.
         \item \href{https://transformer-circuits.pub/2021/framework/index.html}{A Mathematical Framework for Transformer Circuits}, for the residual stream view.
-    \end{itemize}\NNDSorNN{
+    \end{itemize}
 
         In the next lecture, we go from the 2017 block to a modern language model:
         normalization and MLP variants, relative positional embeddings, the KV cache and how to make it smaller,
-        restricted attention, mixtures of experts, and efficient inference.}{}
+        restricted attention, mixtures of experts, and efficient inference.
 
 \end{frame}

@@ -4,6 +4,18 @@
 
 > [!note] Written by Claude (2026-12-01)
 
+- At Simone's request, NN and NNDS now share both Transformer decks. The body
+  of `Lecture_modern_transformers` moved to `shared/slides/modern-transformers.tex`
+  and the new NN deck `NN2627_Modern_transformers` (53 pp) uses it. The relative
+  positional embeddings left `NN2627_Transformers` (91 → 81 pp) for the modern
+  deck, and the "next lecture" pointers in `transformers.tex` and
+  `relative-positions.tex` are now common text. NN-only wording: RMSNorm is
+  defined on its first slide, no reference to the deeper-models lecture, and the
+  closing slide does not announce an RNN lecture. Bold γ written as
+  `\boldsymbol{\gamma}` (`\vc{\gamma}` printed "fl" in the NN theme); NN
+  `\pythoninline` no longer breaks inside a name; stray indent removed from the
+  sparse-MoE slide (both courses). NNDS `Lecture_transformers` is pixel-identical.
+  Exported both NN decks and NNDS `Lecture_modern_transformers`.
 - The four exam slides of NNDS Lecture 0 (*Oral exam* and the three research
   project slides) moved to `shared/slides/exam.tex`; NNDS Lecture 0 renders
   pixel-identical. New NN deck `NN2627_Exam` (title page plus the same four
