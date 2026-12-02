@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-02
+
+> [!note] Written by Claude (2026-12-02)
+
+- Last section of `shared/slides/transformers.tex` (NN and NNDS) reorganized at
+  Simone's request into *Transformers for text* (GPT/BERT slide; new *From
+  few-shot prompting to assistants*, linking the post-training PDF) and
+  *Transformers for other data* (new *Tokenizing everything* table with dated
+  examples, then the ViT slides and *Multimodal models*). Removed: *Transformers
+  everywhere* (its audio and graph examples are now rows of the table; the
+  MLP-Mixer card was dropped) and the diffusion-LM card. NNDS 73 → 72 pp, NN
+  82 pp. Not exported.
+
 ## 2026-12-01
 
 > [!note] Written by Claude (2026-12-01)

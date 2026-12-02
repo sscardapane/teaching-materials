@@ -1630,94 +1630,102 @@
 \end{frame}
 
 \section{Practical transformer models}
-\subsection{Text, images and beyond}
-
-\begin{frame}{Transformers everywhere}
-    \setlength{\parskip}{6pt}
-
-    Once data is turned into a sequence (or a set) of tokens, the same
-    architecture applies almost unchanged:
-
-    \begin{columns}[T,onlytextwidth]
-        \begin{column}{0.32\textwidth}
-            \begin{tcolorbox}[nndsblue,courseheight={tf-everywhere}{0.36\textheight}]\small
-                \textbf{\color{darkcerulean}Audio}\par
-                \RaggedRight
-                wav2vec 2.0 tokenizes raw audio with a 1D CNN and is
-                pre-trained self-supervised; Whisper is an encoder-decoder on
-                spectrograms.
-            \end{tcolorbox}
-        \end{column}
-        \begin{column}{0.32\textwidth}
-            \begin{tcolorbox}[nndsgreen,courseheight={tf-everywhere}{0.36\textheight}]\small
-                \textbf{\color{darkgreen}Graphs}\par
-                \RaggedRight
-                Nodes become tokens, and the connectivity enters through
-                positional embeddings or biases on the attention scores.
-            \end{tcolorbox}
-        \end{column}
-        \begin{column}{0.32\textwidth}
-            \begin{tcolorbox}[nndsorange,courseheight={tf-everywhere}{0.36\textheight}]\small
-                \textbf{\color{draworange!70!black}Mixer models}\par
-                \RaggedRight
-                Replacing MHA with an MLP across tokens still works well on
-                images: the block structure matters as much as attention.
-            \end{tcolorbox}
-        \end{column}
-    \end{columns}
-
-    \SlideSource{Baevski et al. (2020), \textit{wav2vec 2.0}, NeurIPS; Radford et al. (2023), \textit{Whisper}, ICML; Ying et al. (2021), \textit{Do transformers really perform badly for graph representation?}, NeurIPS; Tolstikhin et al. (2021), \textit{MLP-Mixer}, NeurIPS.}
-
-\end{frame}
+\subsection{Transformers for text}
 
 \begin{frame}{Transformers for text}
     \setlength{\parskip}{6pt}
 
-    Pre-trained text models differ mostly in the mask and in the objective:
+    The first pre-trained transformers (2018) were text models. They differ
+    mostly in the mask and in the objective:
 
     \begin{columns}[T,onlytextwidth]
-        \begin{column}{0.32\textwidth}
-            \begin{tcolorbox}[nndsblue,courseheight={tf-text}{0.3\textheight}]\small
+        \begin{column}{0.49\textwidth}
+            \begin{tcolorbox}[nndsblue,courseheight={tf-text}{0.3\textheight}]
                 \textbf{\color{darkcerulean}GPT-like (decoders)}\par
                 \RaggedRight
                 Causal mask, next-token prediction: the model of this lecture.
                 Generates one token at a time.
             \end{tcolorbox}
         \end{column}
-        \begin{column}{0.32\textwidth}
-            \begin{tcolorbox}[nndsgreen,courseheight={tf-text}{0.3\textheight}]\small
+        \begin{column}{0.49\textwidth}
+            \begin{tcolorbox}[nndsgreen,courseheight={tf-text}{0.3\textheight}]
                 \textbf{\color{darkgreen}BERT-like (encoders)}\par
                 \RaggedRight
                 No mask; $15\%$ of the tokens are hidden and predicted from
                 both sides. For classification and embeddings.
             \end{tcolorbox}
         \end{column}
-        \begin{column}{0.32\textwidth}
-            \begin{tcolorbox}[nndsorange,courseheight={tf-text}{0.3\textheight}]\small
-                \textbf{\color{draworange!70!black}Diffusion LMs}\par
-                \RaggedRight
-                An encoder starts from a fully hidden sequence and fills it in
-                over a few steps, many tokens at once.
-            \end{tcolorbox}
-        \end{column}
     \end{columns}
 
     \medskip
-    All are \myalert{self-supervised} (the targets come from the text itself)
+    Both are \myalert{self-supervised} (the targets come from the text itself)
     and give \myalert{contextual} embeddings: ``bank'' differs in ``river
-    bank'' and ``bank account''. Turning them into assistants
-    \NNDSorNN{(\textit{post-training}) is the topic of a later lecture}{is called \textit{post-training}}.
+    bank'' and ``bank account''. In 2018--2019, the pre-trained model was then
+    fine-tuned separately on each task.
 
-    \SlideSource{Devlin et al. (2019), \textit{BERT}, NAACL; Qiu et al. (2020), \textit{Pre-trained models for natural language processing: A survey}; Nie et al. (2025), \textit{Large language diffusion models}, arXiv.}
+    \SlideSource{Radford et al. (2018), \textit{Improving language understanding by generative pre-training}; Devlin et al. (2019), \textit{BERT}, NAACL; Qiu et al. (2020), \textit{Pre-trained models for natural language processing: A survey}.}
+
+\end{frame}
+
+\begin{frame}{From few-shot prompting to assistants}
+    \setlength{\parskip}{6pt}
+
+    GPT-3 (2020, $175$B parameters) solved new tasks with no fine-tuning: we
+    write a few examples in the prompt, and the model continues the pattern
+    (\myalert{few-shot prompting}):
+
+    \begin{tcolorbox}[nndsblue]
+        \ttfamily\small Classify the sentiment of each review:\par
+        a wonderful film => positive\par
+        two hours I will never get back => negative\par
+        the ending made me cry, in a good way => {\color{darkgreen}\bfseries positive}
+    \end{tcolorbox}
+
+    \myalert{Post-training} turns a pre-trained model into an assistant:
+    fine-tuning on instructions and reinforcement learning
+    from human preferences (InstructGPT and ChatGPT, 2022), then reinforcement
+    learning on verifiable tasks for reasoning models (2024--2025). See the
+    \href{https://www.sscardapane.it/assets/alice/Alice_volume_2_rl.pdf}{\textit{post-training} notes (PDF)}\NNDSorNN{ and a later lecture}{}.
+
+    \SlideSource{Brown et al. (2020), \textit{Language models are few-shot learners}, NeurIPS; Ouyang et al. (2022), \textit{InstructGPT}, NeurIPS; DeepSeek-AI (2025), \textit{DeepSeek-R1}, Nature.}
+
+\end{frame}
+
+\subsection{Transformers for other data}
+
+\begin{frame}{Tokenizing everything}
+    \setlength{\parskip}{6pt}
+
+    Transformers only need a sequence (or a set) of tokens. Once a
+    \myalert{tokenizer} was designed for a type of data, they became the
+    standard model for it:
+
+    \vspace{0.2em}
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}lll@{}}
+        \textbf{Data} & \textbf{Tokens} & \textbf{Example} \\
+        \hline
+        Text        & subwords                                  & Transformer (2017) \\
+        Audio       & 1D convolutions over the waveform          & wav2vec 2.0 (2020) \\
+        Images      & non-overlapping patches                    & ViT (2021) \\
+        Video       & spatio-temporal patches (tubelets)         & ViViT (2021) \\
+        Graphs      & nodes, with the edges as attention biases  & Graphormer (2021) \\
+        Proteins    & amino acids                                & ESM (2021) \\
+        Time series & patches of consecutive values              & PatchTST (2023) \\
+    \end{tabular}\par}
+
+    Only the tokenizer and the positional embeddings depend on the data.
+
+    \SlideSource{Baevski et al. (2020), NeurIPS; Dosovitskiy et al. (2021), ICLR; Arnab et al. (2021), \textit{ViViT}, ICCV; Ying et al. (2021), NeurIPS; Rives et al. (2021), PNAS; Nie et al. (2023), \textit{PatchTST}, ICLR.}
 
 \end{frame}
 
 \begin{frame}{Applying transformers to images}
     \setlength{\parskip}{6pt}
 
-    Transformers can also be applied in computer vision, especially when
-    trained on huge datasets. However, this requires to convert the image (a
-    2D grid) into a sequence of tokens.
+    For images, the tokenizer has to convert a 2D grid of pixels into a
+    sequence of tokens.
 
     Using every pixel as a token is too expensive: a $224\times224$ image has
     about $50{,}000$ pixels, and $50{,}000^2$ attention weights per head. The
@@ -1864,10 +1872,13 @@
         \includegraphics[width=0.75\columnwidth]{images/transformers/book/multimodal_transformer}
     \end{figure}
 
-    {\small Transformers also simplify \myalert{multimodal} models by projecting
-    tokens of different modalities in a single embedding space. In most
-    vision-language models, the image tokens come from a pre-trained ViT
-    (e.g., SigLIP), followed by a small projection.\par}
+    {\small Since every modality becomes a sequence of tokens, a
+    \myalert{multimodal} model concatenates the token sequences and processes
+    them with a single transformer. In most vision-language models, the image
+    tokens come from a pre-trained ViT (e.g., SigLIP), followed by a small
+    projection into the embedding space of the language model.\par}
+
+    \SlideSource{Liu et al. (2023), \textit{Visual instruction tuning}, NeurIPS.}
 
 \end{whiteframe}
 
