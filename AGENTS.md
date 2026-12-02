@@ -1,7 +1,7 @@
 # Teaching materials
 
 Read README.md before editing. This is the canonical source for the migrated NN
-and NNDS materials, including the shared PT01–PT05 lab notebooks.
+and NNDS materials, including the shared PT01–PT06 lab notebooks.
 The old course repositories are compatibility snapshots, not authoring targets.
 
 - Edit shared linear-model and MLP content in `shared/slides/`; keep course

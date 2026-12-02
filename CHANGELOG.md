@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-02 (evening, PT06)
+
+> [!note] Written by Claude (2026-12-02)
+
+- New shared lab PT06 *Vision transformers*: a PyTorch port of Alessio
+  Devoto's NNDS 2024 JAX lab, aligned with the 2026 transformer lecture. Core
+  activities: `patchify`, multi-head self-attention, the pre-normalized block
+  and the ViT, each checked against the PyTorch layer with the same weights;
+  training on CIFAR-10 and the test set are given. Optional sections: attention
+  maps of the class token, mean attention distance, patch size and cost, CNN
+  versus ViT on small training sets. Solutions are generated but not
+  published until the lab has taken place (`RELEASED`).
+  `verify_regressions.py` has wrong implementations for every PT06 check.
+
 ## 2026-12-02 (evening, slides)
 
 > [!note] Written by Claude (2026-12-02)
