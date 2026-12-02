@@ -1,4 +1,4 @@
-"""Execute the shared notebooks (PT01 to PT05) and check the student, instructor and solution paths.
+"""Execute the shared notebooks (PT01 to PT06) and check the student, instructor and solution paths.
 
 For every lab this script checks that:
 
@@ -37,12 +37,14 @@ FIRST_STOP = {
     "PT03_Automatic_differentiation": "Complete Activity 1a",
     "PT04_Convolutional_neural_networks": "Complete Activity 1",
     "PT05_Training_deeper_networks": "Complete Activity 1",
+    "PT06_Vision_transformers": "Complete Activity 1",
 }
 # The completed student path checks the code, not the training curves: shorter runs.
 QUICK_RUNS = {
     "PT04_Convolutional_neural_networks": {"EPOCHS = 4": "EPOCHS = 1"},
     "PT05_Training_deeper_networks": {"DEPTHS, SUBSET = [2, 8, 16], 10_000": "DEPTHS, SUBSET = [2], 2_000",
                                       "REGULARIZATION_EPOCHS = 6": "REGULARIZATION_EPOCHS = 1"},
+    "PT06_Vision_transformers": {"EPOCHS = 5": "EPOCHS = 1", "UPDATES = 400": "UPDATES = 20"},
 }
 
 

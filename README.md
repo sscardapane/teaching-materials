@@ -4,8 +4,9 @@ Shared sources for Neural Networks (NN), Neural Networks for Data Science
 (NNDS), and future machine learning courses.
 
 - [Shared notebooks](notebooks/): PT01, PT02, automatic differentiation (PT03),
-  convolutional networks (PT04) and deeper networks (PT05) from scratch, each with a
-  student notebook and a solutions notebook.
+  convolutional networks (PT04), deeper networks (PT05) and vision transformers (PT06)
+  from scratch, each with a student notebook and a solutions notebook (published
+  after the lab has taken place).
 - [NN PDFs](pdf/nn/) and [NNDS PDFs](pdf/nnds/).
 - [Interactive slides and downloads](https://sscardapane.github.io/teaching-materials/),
   [slide sources](html/slides/) and [authoring guide](html/AUTHORING.md).
@@ -21,7 +22,7 @@ introductions and NNDS preliminaries stay in their respective course folders.
 Figures and their editable sources are in `shared/assets/` or the relevant
 course's `assets/` directory.
 
-PT01 to PT05 have one shared home: **`notebooks/`**. Edit the instructor notebooks in
+PT01 to PT06 have one shared home: **`notebooks/`**. Edit the instructor notebooks in
 `notebooks/instructor/`, then regenerate the student and solutions notebooks. The
 notebook README covers the lab format, dependencies and verification. There are no dated draft
 folders or separate notebook copies per course.
