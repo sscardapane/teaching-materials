@@ -2,7 +2,9 @@
 % NN2627_Modern_transformers (unified on 2026-12-01). \NNDSorNN holds the few
 % course-specific sentences.
 
+
 \section{The modern transformer block}
+
 \subsection{Normalization and the MLP}
 
 \begin{frame}{From 2017 to today}
@@ -123,104 +125,6 @@
 
 \input{../../shared/slides/relative-positions.tex}
 
-\subsection{Biases, QK-norm and parallel blocks}
-
-\begin{frame}{Removing the biases}
-    \setlength{\parskip}{6pt}
-
-    The original block has a bias in every linear layer and in every
-    LayerNorm. Most recent language models remove all of them, for a few
-    reasons:
-
-    \begin{itemize}
-        \setlength{\itemsep}{4pt}
-        \item They are a tiny fraction of the model: in GPT-2 (small), biases
-              and LayerNorm parameters are about $0.12$M out of $124$M.
-        \item Some of them have no effect. For example, a bias $\vc{b}$ on the
-              keys adds the same value $\qc{\vc{q}_t^{\top}}\vc{b}$ to all the
-              scores of token $t$, which is ignored by the softmax:
-              \[
-                  \operatorname{softmax}_{t'}\big(\qc{\vc{q}_t^{\top}}(\kc{\vc{k}_{t'}}+\vc{b})\big)
-                  =\operatorname{softmax}_{t'}\big(\qc{\vc{q}_t^{\top}}\kc{\vc{k}_{t'}}\big) \,.
-              \]
-        \item Empirically, training large models is more stable without them.
-    \end{itemize}
-
-    RMSNorm only keeps the gain $\boldsymbol{\gamma}$ which\NNDSorNN{, as discussed in the
-    lecture on deeper models,}{} can be absorbed by the next linear layer: \NNDSorNN{\mbox{$\vc{W}(\boldsymbol{\gamma}\odot\vc{u})=(\vc{W}\operatorname{diag}(\boldsymbol{\gamma}))\vc{u}$}.}{$\vc{W}(\boldsymbol{\gamma}\odot\vc{u})=(\vc{W}\operatorname{diag}(\boldsymbol{\gamma}))\vc{u}$.}
-
-    \SlideSource{\href{https://arxiv.org/abs/2204.02311}{Chowdhery et al., PaLM (2023)}, JMLR.}
-
-\end{frame}
-
-\begin{frame}{Normalizing queries and keys}
-    \setlength{\parskip}{6pt}
-
-    Dividing by $\sqrt{D_k}$ keeps the scores small at initialization, but
-    not necessarily during training: if queries and keys grow, a single large
-    score can saturate the softmax.
-
-    \myalert{Q/K normalized} variants add a normalization over the keys and
-    queries before computing the scores. In the simplest version:
-    \[
-        s_{t,t'}=\eqnmarkbox[drawblue]{gain}{g}\;
-        \frac{\qc{\vc{q}_t^{\top}}\kc{\vc{k}_{t'}}}{\lVert\qc{\vc{q}_t}\rVert\,\lVert\kc{\vc{k}_{t'}}\rVert} \,.
-    \]
-    \annotate[yshift=-0.6em]{below,left}{gain}{trainable scale, replaces $1/\sqrt{D_k}$}
-    \vspace{0.4em}
-
-    The score is now a cosine similarity, bounded in $[-g,g]$. Recent models
-    (e.g., ViT-22B, Gemma~3, Qwen3) keep the fixed scaling and apply a
-    LayerNorm or RMSNorm (with its own gain) to queries and keys, before RoPE
-    (rotations do not change the norm).
-
-    \SlideSource{\href{https://arxiv.org/abs/2010.04245}{Henry et al. (2020)}; \href{https://arxiv.org/abs/2302.05442}{Dehghani et al., ViT-22B (2023)}; \href{https://arxiv.org/abs/2503.19786}{Gemma 3 (2025)}; \href{https://arxiv.org/abs/2505.09388}{Qwen3 (2025)}.}
-
-\end{frame}
-
-\begin{frame}{Parallel blocks}
-    \setlength{\parskip}{5pt}
-
-    \myalert{Parallel} variants perform the MHA and MLP operations in
-    parallel, on the same normalized input:
-    $\vc{H}=\vc{X}+\operatorname{MHA}(\operatorname{Norm}(\vc{X}))+\operatorname{MLP}(\operatorname{Norm}(\vc{X}))$.
-
-    \vspace{0.2em}
-    \centering
-    \begin{tikzpicture}[x=1.17cm, y=1cm,
-            pb/.style={tfblk, minimum width=1.5cm, minimum height=0.6cm},
-            pn/.style={tfnorm, minimum width=1.5cm, minimum height=0.6cm},
-            skip/.style={tfarr, drawgray!70},
-        ]
-        \node[font=\small] (x) at (0,0) {$\vc{X}$};
-        \node[pn] (n) at (2.0,0) {Norm};
-        \node[pb] (a) at (4.6,0) {MHA};
-        \node[pb] (f) at (4.6,-1.0) {MLP};
-        \node[tfsum] (m) at (6.9,0) {$+$};
-        \node[font=\small] (y) at (8.3,0) {$\vc{H}$};
-        \draw[tfarr] (x) -- (n);
-        \draw[tfarr] (n) -- (a);
-        \draw[tfarr] (a) -- (m);
-        \draw[tfarr] (3.3,0) |- (f.west);
-        \draw[tfarr] (f.east) -| (m.south);
-        \draw[tfarr] (m) -- (y);
-        \draw[skip] (0.7,0) -- (0.7,0.65) -| (m);
-        \fill[drawgray] (0.7,0) circle (1.3pt); \fill[drawgray] (3.3,0) circle (1.3pt);
-    \end{tikzpicture}
-    \par\vspace{0.3em}
-    \justifying
-
-    In this way, the initial and final projections of the MLP and MHA layers
-    can be fused, each in a single matrix product.
-
-    PaLM reports about $15\%$ faster training, with no loss in quality for
-    its larger models. However, most open language models (e.g., Llama, Qwen,
-    Gemma) still use the sequential block.
-
-    \SlideSource{\href{https://arxiv.org/abs/2302.05442}{Dehghani et al., ViT-22B (2023)}, ICML; \href{https://arxiv.org/abs/2204.02311}{Chowdhery et al., PaLM (2023)}, JMLR.}
-
-\end{frame}
-
 \begin{frame}[fragile]{A modern block in code}
     \setlength{\parskip}{5pt}
 
@@ -244,6 +148,7 @@
 \end{frame}
 
 \section{Generating text}
+
 \subsection{The KV cache}
 
 \begin{frame}{Prefill and decode}
@@ -361,6 +266,7 @@
 \end{frame}
 
 \section{Smaller caches}
+
 \subsection{Sharing keys and values among heads}
 
 \begin{frame}{Multi-query and grouped-query attention}
@@ -413,35 +319,6 @@
 
 \end{frame}
 
-\begin{frame}{Multi-head latent attention (MLA)}
-    \setlength{\parskip}{4pt}
-    \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
-
-    In MLA, each token stores instead a single compressed vector, from which
-    every head reconstructs its key and value:
-    \[
-        \eqnmarkbox[drawblue]{lat}{\vc{c}_t=\vc{W}_c\vc{x}_t} \,, \qquad
-        \kc{\vc{k}_{t,i}=\vc{W}_{k,i}\vc{c}_t} \,, \qquad
-        \vcl{\vc{v}_{t,i}=\vc{W}_{v,i}\vc{c}_t} \,.
-    \]
-    \annotate[yshift=-0.5em]{below,left}{lat}{cached, size $d_c\ll 2hD_k$}
-    \vspace{0.25em}
-
-    During decoding, we never materialize the keys explicitly, since
-    \[
-        \qc{\vc{q}_{t,i}^{\top}}\vc{W}_{k,i}\vc{c}_{t'}
-        = \big(\vc{W}_{k,i}^{\top}\qc{\vc{q}_{t,i}}\big)^{\top}\vc{c}_{t'} \,,
-    \]
-    so $\vc{W}_{k,i}$ merges into the query projection ($\vc{W}_{v,i}$ into
-    the output). RoPE breaks this trick, so MLA adds a small shared key with
-    RoPE. In DeepSeek-V2/V3 ($h=128$, $D_k=128$), this caches $512+64=576$
-    numbers per token and layer instead of $2hD_k=32{,}768$ ($2.25$ GQA
-    groups), with better quality than MHA.
-
-    \SlideSource{\href{https://arxiv.org/abs/2405.04434}{DeepSeek-AI, DeepSeek-V2 (2024)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-V3 (2024)}.}
-
-\end{frame}
-
 \subsection{Restricting attention to a window}
 
 \begin{frame}{Sliding-window attention}
@@ -464,26 +341,6 @@
 
 \end{frame}
 
-\begin{frame}{Reach through depth}
-    \setlength{\parskip}{6pt}
-
-    Tokens outside the window can still influence the output through the
-    previous layers. After $N$ layers, a token depends on up to $N(w-1)+1$
-    tokens, just like the receptive field of a stack of convolutions:
-
-    \centering
-    \input{../../shared/assets/images/transformers/window_reach.tex}
-    \par\vspace{-0.8em}
-    \justifying
-
-    For example, Mistral 7B uses $w=4096$ in all its 32 layers (a reach of
-    about $131$K tokens). However, information that passes through many layers
-    is hard to retrieve, so most recent models keep some full-attention layers.
-
-    \SlideSource{\href{https://arxiv.org/abs/2310.06825}{Jiang et al., Mistral 7B (2023)}.}
-
-\end{frame}
-
 \begin{frame}{Interleaving local and global layers}
     \setlength{\parskip}{6pt}
 
@@ -497,7 +354,7 @@
     (global) layers, e.g., five local layers ($w=1024$) for each global one in
     Gemma~3, or one every other layer ($w=128$) in gpt-oss. The local layers
     handle nearby tokens, while the global layers retrieve from the entire
-    context (as the NoPE layers we saw with RoPE).
+    context.
 
     Only the global layers have a cache that grows with $T$. For example,
     Inkling 2 Small has 40 local and 8 global layers, with $8$ key/value heads
@@ -509,31 +366,8 @@
 
 \end{frame}
 
-\begin{frame}{Attention sinks in long contexts}
-    \setlength{\parskip}{6pt}
-
-    In the last lecture, we saw that heads put their unused weight on an
-    \myalert{attention sink}, typically the first token. With a sliding
-    window, the first token eventually leaves the cache and generation
-    degrades. StreamingLLM keeps the first four tokens:
-
-    \centering
-    \input{../../shared/assets/images/transformers/sink_cache.tex}
-    \par\vspace{-0.3em}
-    \justifying
-
-    With this, several models generate stably for up to 4M tokens. A simpler
-    solution (used in gpt-oss) is a learned logit $b_h$ for each head, which
-    acts as a sink token with no value, so the weights can sum to less than one:
-    \[
-        a_{t,t'}=\frac{\exp(s_{t,t'})}{\exp(\textcolor{draworange}{b_h})+\sum_{t''}\exp(s_{t,t''})} \,.
-    \]
-
-    \SlideSource{\href{https://arxiv.org/abs/2309.17453}{Xiao et al., StreamingLLM (2024)}, ICLR; \href{https://arxiv.org/abs/2508.10925}{OpenAI, gpt-oss model card (2025)}.}
-
-\end{frame}
-
 \section{Mixtures of experts}
+
 \subsection{Scaling parameters without scaling compute}
 
 \begin{frame}{Sparse MoE in a transformer block}
@@ -570,31 +404,6 @@
     has $46.7$B total parameters but only $12.9$B active.
 
     \SlideSource{\href{https://arxiv.org/abs/1701.06538}{Shazeer et al. (2017)}; \href{https://arxiv.org/abs/2101.03961}{Fedus et al., Switch Transformers (2022)}; \href{https://arxiv.org/abs/2401.04088}{Jiang et al., Mixtral (2024)}.}
-
-\end{frame}
-
-\begin{frame}{Fine-grained and shared experts}
-    \setlength{\parskip}{4pt}
-    \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{4pt}
-
-    Recent models split coarse experts into many smaller ones and keep one or
-    more \myalert{shared experts} that run on every token:
-    \[
-        \operatorname{MoE}(\vc{x}_t)
-        = f_{\text{shared}}(\vc{x}_t)
-        + \sum_{e\in\mathcal{S}_t} a_{t,e}\,f_e(\vc{x}_t) \,.
-    \]
-
-    \centering
-    \input{../../shared/assets/images/transformers/moe_fine_grained.tex}
-    \par\vspace{-0.4em}
-    \justifying
-
-    Finer experts increase the combinations $\binom{E}{k}$ at the same active
-    FLOPs, while the shared expert holds common features (e.g., DeepSeek-V3:
-    $256$ routed with $k=8$ plus $1$ shared; $671$B total, $37$B active).
-
-    \SlideSource{\href{https://arxiv.org/abs/2401.06066}{Dai et al., DeepSeekMoE (2024)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-V3 (2024)}; \href{https://arxiv.org/abs/2505.09388}{Qwen3 (2025)}.}
 
 \end{frame}
 
@@ -672,7 +481,8 @@
 \end{frame}
 
 \section{Efficient inference}
-\subsection{Memory-aware attention and serving}
+
+\subsection{Memory-aware attention}
 
 \begin{frame}{The bottlenecks of inference}
     \setlength{\parskip}{5pt}
@@ -696,9 +506,9 @@
     \begin{itemize}
         \setlength{\itemsep}{2pt}
         \item \myalert{FlashAttention}: avoids materializing $\vc{A}$ in GPU memory.
-        \item \myalert{PagedAttention}: removes KV-cache fragmentation in serving.
+        \item \myalert{PagedAttention} (optional): removes KV-cache fragmentation in serving.
         \item \myalert{Quantization}: shrinks the bytes read for weights and caches.
-        \item \myalert{Speculative decoding \& MTP}: uses idle compute during decode.
+        \item \myalert{Speculative decoding}: uses idle compute during decode.
     \end{itemize}}
 
     \SlideSource{\href{https://arxiv.org/abs/2211.05102}{Pope et al. (2023)}; \href{https://arxiv.org/abs/2402.16363}{Yuan et al., LLM Inference Unveiled (2024)}.}
@@ -794,27 +604,6 @@
 
 \end{frame}
 
-\begin{frame}{Managing the KV cache: PagedAttention}
-    \setlength{\parskip}{4pt}
-
-    In serving, answer lengths are unknown; pre-allocating a contiguous buffer
-    up to $T_{\max}$ for every request wastes most of GPU memory:
-
-    \centering
-    \input{../../shared/assets/images/transformers/paged_attention.tex}
-    \par\vspace{-0.3em}
-    \justifying
-
-    \myalert{PagedAttention} (vLLM) borrows virtual memory paging: each KV
-    cache is split into fixed-size blocks (e.g., $16$ tokens) allocated on
-    demand in non-contiguous physical memory via a block table. This removes
-    fragmentation and lets requests with a common system prompt share KV
-    blocks.
-
-    \SlideSource{\href{https://arxiv.org/abs/2309.06180}{Kwon et al., vLLM / PagedAttention (2023)}, SOSP.}
-
-\end{frame}
-
 \subsection{Quantization and speculative decoding}
 
 \begin{frame}{Quantization}
@@ -864,9 +653,231 @@
     \justifying
 
     {\small For greedy decoding, we accept $\hat{z}_i$ while it matches
-    $\argmax p$. Next, we keep the exact distribution under sampling.}
+    $\argmax p$. For sampling, a modified acceptance rule keeps the exact
+    distribution of $p$ (optional section).}
 
     \SlideSource{\href{https://arxiv.org/abs/2211.17192}{Leviathan et al. (2023)}, ICML; \href{https://arxiv.org/abs/2302.01318}{Chen et al. (2023)}.}
+
+\end{frame}
+
+\section{Beyond the essentials (optional)}
+
+\subsection{More details on the block, caches and inference}
+
+\begin{frame}{Removing the biases}
+    \setlength{\parskip}{6pt}
+
+    The original block has a bias in every linear layer and in every
+    LayerNorm. Most recent language models remove all of them, for a few
+    reasons:
+
+    \begin{itemize}
+        \setlength{\itemsep}{4pt}
+        \item They are a tiny fraction of the model: in GPT-2 (small), biases
+              and LayerNorm parameters are about $0.12$M out of $124$M.
+        \item Some of them have no effect. For example, a bias $\vc{b}$ on the
+              keys adds the same value $\qc{\vc{q}_t^{\top}}\vc{b}$ to all the
+              scores of token $t$, which is ignored by the softmax:
+              \[
+                  \operatorname{softmax}_{t'}\big(\qc{\vc{q}_t^{\top}}(\kc{\vc{k}_{t'}}+\vc{b})\big)
+                  =\operatorname{softmax}_{t'}\big(\qc{\vc{q}_t^{\top}}\kc{\vc{k}_{t'}}\big) \,.
+              \]
+        \item Empirically, training large models is more stable without them.
+    \end{itemize}
+
+    RMSNorm only keeps the gain $\boldsymbol{\gamma}$ which\NNDSorNN{, as discussed in the
+    lecture on deeper models,}{} can be absorbed by the next linear layer: \NNDSorNN{\mbox{$\vc{W}(\boldsymbol{\gamma}\odot\vc{u})=(\vc{W}\operatorname{diag}(\boldsymbol{\gamma}))\vc{u}$}.}{$\vc{W}(\boldsymbol{\gamma}\odot\vc{u})=(\vc{W}\operatorname{diag}(\boldsymbol{\gamma}))\vc{u}$.}
+
+    \SlideSource{\href{https://arxiv.org/abs/2204.02311}{Chowdhery et al., PaLM (2023)}, JMLR.}
+
+\end{frame}
+
+\begin{frame}{Normalizing queries and keys}
+    \setlength{\parskip}{6pt}
+
+    Dividing by $\sqrt{D_k}$ keeps the scores small at initialization, but
+    not necessarily during training: if queries and keys grow, a single large
+    score can saturate the softmax.
+
+    \myalert{Q/K normalized} variants add a normalization over the keys and
+    queries before computing the scores. In the simplest version:
+    \[
+        s_{t,t'}=\eqnmarkbox[drawblue]{gain}{g}\;
+        \frac{\qc{\vc{q}_t^{\top}}\kc{\vc{k}_{t'}}}{\lVert\qc{\vc{q}_t}\rVert\,\lVert\kc{\vc{k}_{t'}}\rVert} \,.
+    \]
+    \annotate[yshift=-0.6em]{below,left}{gain}{trainable scale, replaces $1/\sqrt{D_k}$}
+    \vspace{0.4em}
+
+    The score is now a cosine similarity, bounded in $[-g,g]$. Recent models
+    (e.g., ViT-22B, Gemma~3, Qwen3) keep the fixed scaling and apply a
+    LayerNorm or RMSNorm (with its own gain) to queries and keys, before RoPE
+    (rotations do not change the norm).
+
+    \SlideSource{\href{https://arxiv.org/abs/2010.04245}{Henry et al. (2020)}; \href{https://arxiv.org/abs/2302.05442}{Dehghani et al., ViT-22B (2023)}; \href{https://arxiv.org/abs/2503.19786}{Gemma 3 (2025)}; \href{https://arxiv.org/abs/2505.09388}{Qwen3 (2025)}.}
+
+\end{frame}
+
+\begin{frame}{Parallel blocks}
+    \setlength{\parskip}{5pt}
+
+    \myalert{Parallel} variants perform the MHA and MLP operations in
+    parallel, on the same normalized input:
+    $\vc{H}=\vc{X}+\operatorname{MHA}(\operatorname{Norm}(\vc{X}))+\operatorname{MLP}(\operatorname{Norm}(\vc{X}))$.
+
+    \vspace{0.2em}
+    \centering
+    \begin{tikzpicture}[x=1.17cm, y=1cm,
+            pb/.style={tfblk, minimum width=1.5cm, minimum height=0.6cm},
+            pn/.style={tfnorm, minimum width=1.5cm, minimum height=0.6cm},
+            skip/.style={tfarr, drawgray!70},
+        ]
+        \node[font=\small] (x) at (0,0) {$\vc{X}$};
+        \node[pn] (n) at (2.0,0) {Norm};
+        \node[pb] (a) at (4.6,0) {MHA};
+        \node[pb] (f) at (4.6,-1.0) {MLP};
+        \node[tfsum] (m) at (6.9,0) {$+$};
+        \node[font=\small] (y) at (8.3,0) {$\vc{H}$};
+        \draw[tfarr] (x) -- (n);
+        \draw[tfarr] (n) -- (a);
+        \draw[tfarr] (a) -- (m);
+        \draw[tfarr] (3.3,0) |- (f.west);
+        \draw[tfarr] (f.east) -| (m.south);
+        \draw[tfarr] (m) -- (y);
+        \draw[skip] (0.7,0) -- (0.7,0.65) -| (m);
+        \fill[drawgray] (0.7,0) circle (1.3pt); \fill[drawgray] (3.3,0) circle (1.3pt);
+    \end{tikzpicture}
+    \par\vspace{0.3em}
+    \justifying
+
+    In this way, the initial and final projections of the MLP and MHA layers
+    can be fused, each in a single matrix product.
+
+    PaLM reports about $15\%$ faster training, with no loss in quality for
+    its larger models. However, most open language models (e.g., Llama, Qwen,
+    Gemma) still use the sequential block.
+
+    \SlideSource{\href{https://arxiv.org/abs/2302.05442}{Dehghani et al., ViT-22B (2023)}, ICML; \href{https://arxiv.org/abs/2204.02311}{Chowdhery et al., PaLM (2023)}, JMLR.}
+
+\end{frame}
+
+\input{../../shared/slides/relative-positions-more.tex}
+
+\begin{frame}{Multi-head latent attention (MLA)}
+    \setlength{\parskip}{4pt}
+    \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+
+    In MLA, each token stores instead a single compressed vector, from which
+    every head reconstructs its key and value:
+    \[
+        \eqnmarkbox[drawblue]{lat}{\vc{c}_t=\vc{W}_c\vc{x}_t} \,, \qquad
+        \kc{\vc{k}_{t,i}=\vc{W}_{k,i}\vc{c}_t} \,, \qquad
+        \vcl{\vc{v}_{t,i}=\vc{W}_{v,i}\vc{c}_t} \,.
+    \]
+    \annotate[yshift=-0.5em]{below,left}{lat}{cached, size $d_c\ll 2hD_k$}
+    \vspace{0.25em}
+
+    During decoding, we never materialize the keys explicitly, since
+    \[
+        \qc{\vc{q}_{t,i}^{\top}}\vc{W}_{k,i}\vc{c}_{t'}
+        = \big(\vc{W}_{k,i}^{\top}\qc{\vc{q}_{t,i}}\big)^{\top}\vc{c}_{t'} \,,
+    \]
+    so $\vc{W}_{k,i}$ merges into the query projection ($\vc{W}_{v,i}$ into
+    the output). RoPE breaks this trick, so MLA adds a small shared key with
+    RoPE. In DeepSeek-V2/V3 ($h=128$, $D_k=128$), this caches $512+64=576$
+    numbers per token and layer instead of $2hD_k=32{,}768$ ($2.25$ GQA
+    groups), with better quality than MHA.
+
+    \SlideSource{\href{https://arxiv.org/abs/2405.04434}{DeepSeek-AI, DeepSeek-V2 (2024)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-V3 (2024)}.}
+
+\end{frame}
+
+\begin{frame}{Reach through depth}
+    \setlength{\parskip}{6pt}
+
+    Tokens outside the window can still influence the output through the
+    previous layers. After $N$ layers, a token depends on up to $N(w-1)+1$
+    tokens, just like the receptive field of a stack of convolutions:
+
+    \centering
+    \input{../../shared/assets/images/transformers/window_reach.tex}
+    \par\vspace{-0.8em}
+    \justifying
+
+    For example, Mistral 7B uses $w=4096$ in all its 32 layers (a reach of
+    about $131$K tokens). However, information that passes through many layers
+    is hard to retrieve, so most recent models keep some full-attention layers.
+
+    \SlideSource{\href{https://arxiv.org/abs/2310.06825}{Jiang et al., Mistral 7B (2023)}.}
+
+\end{frame}
+
+\begin{frame}{Attention sinks in long contexts}
+    \setlength{\parskip}{6pt}
+
+    In the last lecture, we saw that heads put their unused weight on an
+    \myalert{attention sink}, typically the first token. With a sliding
+    window, the first token eventually leaves the cache and generation
+    degrades. StreamingLLM keeps the first four tokens:
+
+    \centering
+    \input{../../shared/assets/images/transformers/sink_cache.tex}
+    \par\vspace{-0.3em}
+    \justifying
+
+    With this, several models generate stably for up to 4M tokens. A simpler
+    solution (used in gpt-oss) is a learned logit $b_h$ for each head, which
+    acts as a sink token with no value, so the weights can sum to less than one:
+    \[
+        a_{t,t'}=\frac{\exp(s_{t,t'})}{\exp(\textcolor{draworange}{b_h})+\sum_{t''}\exp(s_{t,t''})} \,.
+    \]
+
+    \SlideSource{\href{https://arxiv.org/abs/2309.17453}{Xiao et al., StreamingLLM (2024)}, ICLR; \href{https://arxiv.org/abs/2508.10925}{OpenAI, gpt-oss model card (2025)}.}
+
+\end{frame}
+
+\begin{frame}{Fine-grained and shared experts}
+    \setlength{\parskip}{4pt}
+    \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{4pt}
+
+    Recent models split coarse experts into many smaller ones and keep one or
+    more \myalert{shared experts} that run on every token:
+    \[
+        \operatorname{MoE}(\vc{x}_t)
+        = f_{\text{shared}}(\vc{x}_t)
+        + \sum_{e\in\mathcal{S}_t} a_{t,e}\,f_e(\vc{x}_t) \,.
+    \]
+
+    \centering
+    \input{../../shared/assets/images/transformers/moe_fine_grained.tex}
+    \par\vspace{-0.4em}
+    \justifying
+
+    Finer experts increase the combinations $\binom{E}{k}$ at the same active
+    FLOPs, while the shared expert holds common features (e.g., DeepSeek-V3:
+    $256$ routed with $k=8$ plus $1$ shared; $671$B total, $37$B active).
+
+    \SlideSource{\href{https://arxiv.org/abs/2401.06066}{Dai et al., DeepSeekMoE (2024)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-V3 (2024)}; \href{https://arxiv.org/abs/2505.09388}{Qwen3 (2025)}.}
+
+\end{frame}
+
+\begin{frame}{Managing the KV cache: PagedAttention}
+    \setlength{\parskip}{4pt}
+
+    In serving, answer lengths are unknown; pre-allocating a contiguous buffer
+    up to $T_{\max}$ for every request wastes most of GPU memory:
+
+    \centering
+    \input{../../shared/assets/images/transformers/paged_attention.tex}
+    \par\vspace{-0.3em}
+    \justifying
+
+    \myalert{PagedAttention} (vLLM) borrows virtual memory paging: each KV
+    cache is split into fixed-size blocks (e.g., $16$ tokens) allocated on
+    demand in non-contiguous physical memory via a block table. This removes
+    fragmentation and lets requests with a common system prompt share KV
+    blocks.
+
+    \SlideSource{\href{https://arxiv.org/abs/2309.06180}{Kwon et al., vLLM / PagedAttention (2023)}, SOSP.}
 
 \end{frame}
 
@@ -934,7 +945,6 @@
 
 \end{frame}
 
-\section{Beyond the standard block (optional)}
 \subsection{A tour of recent open models}
 
 \begin{frame}{Three 2026 open models at a glance}

@@ -11,7 +11,21 @@
   examples, then the ViT slides and *Multimodal models*). Removed: *Transformers
   everywhere* (its audio and graph examples are now rows of the table; the
   MLP-Mixer card was dropped) and the diffusion-LM card. NNDS 73 → 72 pp, NN
-  82 pp. Not exported.
+  82 pp.
+- Modern transformers (NN and NNDS) cut to the essential path at Simone's
+  request: block (RMSNorm, SwiGLU, RoPE, block code), KV cache, MQA/GQA, sliding
+  windows and local/global layers, sparse MoE with load balancing and
+  compute/memory, memory hierarchy, online softmax, FlashAttention,
+  quantization, draft-and-verify. Moved unchanged into the optional final
+  section *Beyond the essentials*: biases, QK-norm, parallel blocks, ALiBi,
+  NoPE, RoPE/NoPE interleaving, the positional-embedding table (now
+  `shared/slides/relative-positions-more.tex`), MLA, reach through depth,
+  attention sinks, fine-grained experts, PagedAttention, the speculative
+  acceptance rule, MTP, and the 2026 model tour. Three sentences that pointed
+  to moved slides were adjusted. NNDS 57 pp, NN 53 pp.
+- Exported NNDS `Lecture_transformers` (72 pp) and `Lecture_modern_transformers`
+  (57 pp), NN `NN2627_Transformers` (82 pp) and `NN2627_Modern_transformers`
+  (53 pp).
 
 ## 2026-12-01
 
