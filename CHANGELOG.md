@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-02 (evening, slides)
+
+> [!note] Written by Claude (2026-12-02)
+
+- Modern transformers (NN and NNDS): *Attention block by block* redrawn
+  (aligned arrows; Q_i loaded once, K_j and V_j for every j, O_i written once;
+  no softmax inside a block) and rewritten as concrete steps. *Online (lazy)
+  softmax* now starts from one query's output, explains the rescaling by
+  e^(m-m') = e^(s_j-m')/e^(s_j-m), and drops the overlapping annotation.
+  Both modern decks exported.
+
 ## 2026-12-02 (afternoon)
 
 > [!note] Written by Claude (2026-12-02)

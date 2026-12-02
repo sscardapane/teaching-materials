@@ -559,21 +559,21 @@
 \begin{frame}{Attention block by block}
     \setlength{\parskip}{4pt}
 
-    The goal is to compute attention in blocks that fit in SRAM. We load a
-    block of queries and a block of keys and values, compute their scores and
-    their contribution to the output on chip, and write only the output back
-    to HBM:
+    We split $\qc{\vc{Q}}$ into blocks of rows $\qc{\vc{Q}_i}$, and
+    $\kc{\vc{K}}$, $\vcl{\vc{V}}$ into blocks $\kc{\vc{K}_j}$,
+    $\vcl{\vc{V}_j}$, small enough to fit in SRAM. For each $i$, the scores
+    $\vc{S}_{ij}$ are computed and used on chip, then discarded:
 
     \centering
     \input{../../shared/assets/images/transformers/blockwise_attention.tex}
-    \par\vspace{-0.2em}
+    \par
     \justifying
 
-    The scores and $\vc{A}$ are never stored, so memory goes from
-    $\mathcal{O}(T^2)$ to $\mathcal{O}(T)$. This is how
-    \myalert{FlashAttention} (inside \pythoninline{F.scaled_dot_product_attention})
-    computes exact attention, $2$-$4\times$ faster at the same FLOPs. The
-    only difficulty is the softmax, which needs all the scores of a row.
+    $\vc{S}$ and $\vc{A}$ never reach HBM: extra memory goes from
+    $\mathcal{O}(T^2)$ to $\mathcal{O}(T)$. This is \myalert{FlashAttention},
+    used by \pythoninline{F.scaled_dot_product_attention}. One problem is
+    left: the softmax of a row needs all $T$ scores, which arrive one block
+    at a time.
 
     \SlideSource{\href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS; \href{https://arxiv.org/abs/2307.08691}{Dao, FlashAttention-2 (2023)}, ICLR.}
 
@@ -583,43 +583,40 @@
     \setlength{\parskip}{4pt}
     \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
 
-    Safe softmax over $s_1,\ldots,s_T$ subtracts $m=\max_j s_j$ and divides by
-    $\ell=\sum_j e^{s_j-m}$. We can still go through the keys (and values) in
-    blocks, keeping three running quantities:
+    Take one query with scores $s_1,\ldots,s_T$. With the safe softmax, its
+    output is $\vc{o}=\sum_j e^{s_j-m}\vcl{\vc{v}_j}/\ell$, where
+    $m=\max_j s_j$ and $\ell=\sum_j e^{s_j-m}$ depend on all the scores. We go
+    through the blocks keeping $m$, $\ell$ and $\tilde{\vc{o}}=\sum_j
+    e^{s_j-m}\vcl{\vc{v}_j}$ over the keys seen so far:
 
     \centering
     \begin{tikzpicture}[x=1cm, y=1cm,
             sblk/.style={draw=kcolor, fill=kcolor!25, rounded corners=2pt, minimum width=1.7cm, minimum height=0.45cm, font=\scriptsize},
             st/.style={draw=drawgreen, fill=drawgreen_l!80, rounded corners=2pt, minimum width=1.7cm, minimum height=0.45cm, font=\scriptsize},
         ]
-        \foreach \i/\lab in {1/{$s_1,\ldots,s_4$}, 2/{$s_5,\ldots,s_8$}, 3/{$s_9,\ldots,s_{12}$}} {
+        \foreach \i/\lab in {1/{block 1}, 2/{block 2}, 3/{block 3}} {
             \node[sblk] (b\i) at ({2.6*\i},0.75) {\lab};
             \node[st] (m\i) at ({2.6*\i},0) {$m,\ \ell,\ \tilde{\vc{o}}$};
             \draw[tfarr] (b\i) -- (m\i);
         }
         \draw[tfarr] (m1) -- (m2); \draw[tfarr] (m2) -- (m3);
-        \node[font=\scriptsize] (o) at (10.4,0) {$\vc{o}=\tilde{\vc{o}}/\ell$};
+        \node[font=\scriptsize, anchor=west] (o) at (9.1,0) {$\vc{o}=\tilde{\vc{o}}/\ell$};
         \draw[tfarr] (m3) -- (o);
     \end{tikzpicture}
     \par
     \justifying
 
-    Suppose the previous blocks gave $m$, $\ell$ and the unnormalized output
-    $\tilde{\vc{o}}=\sum_j e^{s_j-m}\vcl{\vc{v}_j}$. When a new block with
-    local max $m_{\text{new}}$ arrives, we set $m'=\max(m,m_{\text{new}})$ and
-    rescale the old accumulators by $\alpha=e^{m-m'}$:
+    A new block can raise the maximum to $m'\ge m$, but the old terms were
+    computed with $m$. Since $e^{s_j-m'}=e^{m-m'}e^{s_j-m}$, we fix them by multiplying
+    by $e^{m-m'}\le 1$, then add the terms of the block:
     \[
-        \ell' = \eqnmarkbox[draworange]{resc}{\alpha}\,\ell
-        + \sum_{j\in\text{block}} e^{s_j-m'} \,,
+        \ell' = e^{m-m'}\,\ell + \sum_{j\in\text{block}} e^{s_j-m'} \,,
         \qquad
-        \tilde{\vc{o}}' = \alpha\,\tilde{\vc{o}}
+        \tilde{\vc{o}}' = e^{m-m'}\,\tilde{\vc{o}}
         + \sum_{j\in\text{block}} e^{s_j-m'}\vcl{\vc{v}_j} \,.
     \]
-    \annotate[yshift=-0.45em]{below,left}{resc}{rescale factor $e^{m-m'}\le 1$}
-    \vspace{0.3em}
-
-    After the last block, a single division gives the \myalert{exact} output,
-    without ever storing all $T$ scores at once.
+    After the last block, $\vc{o}=\tilde{\vc{o}}/\ell$ is \myalert{exact}.
+    All the queries of $\qc{\vc{Q}_i}$ are updated in parallel.
 
     \SlideSource{\href{https://arxiv.org/abs/1805.02867}{Milakov and Gimelshein (2018)}; \href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS.}
 

@@ -1,48 +1,45 @@
 % Attention computed block by block in on-chip SRAM (the idea behind FlashAttention).
-\begin{tikzpicture}[x=0.95cm, y=0.84cm,
+% Q_i is loaded once, the blocks K_j, V_j one after the other, O_i is written once.
+\begin{tikzpicture}[x=0.9cm, y=0.8cm,
         mem/.style={rounded corners=3pt, line width=0.7pt},
         mat/.style={draw=drawgray!70, fill=white, line width=0.45pt},
         qblk/.style={draw=qcolor, fill=qcolor!25, line width=0.6pt},
         kblk/.style={draw=kcolor, fill=kcolor!30, line width=0.6pt},
         vblk/.style={draw=vcolor, fill=vcolor!25, line width=0.6pt},
         oblk/.style={draw=drawgreen, fill=drawgreen_l!85, line width=0.6pt},
+        tile/.style={minimum width=0.75cm, minimum height=0.42cm, font=\scriptsize},
         lbl/.style={font=\scriptsize, text=black!75},
         ttl/.style={font=\footnotesize\bfseries, text=black!80},
     ]
-    % HBM box
-    \draw[mem, draw=draworange, fill=draworange_l!30] (0,0) rectangle (4.5,3.35);
-    \node[ttl, anchor=west] at (0.2,3.05) {HBM (large, slow)};
-    \node[lbl, anchor=west, text=black!60] at (0.2,2.67) {tens of GB, $\approx 2$\,TB/s};
-
-    % Q, K, V, O strips in HBM
-    \foreach \x/\lab/\yhi/\sty in {0.4/$\qc{\vc{Q}}$/1.48/qblk, 1.4/$\kc{\vc{K}}$/1.02/kblk, 2.4/$\vcl{\vc{V}}$/1.02/vblk, 3.4/$\vc{O}$/1.48/oblk} {
-        \draw[mat] (\x,0.42) rectangle ++(0.65,1.80);
-        \foreach \k in {1,2,3} \draw[drawgray!45, line width=0.3pt] (\x,{0.42+\k*0.45}) -- ++(0.65,0);
-        \draw[\sty] (\x,\yhi) rectangle ++(0.65,0.45);
-        \node[lbl] at ({\x+0.325},2.38) {\lab};
+    % HBM: Q, K, V and O, four blocks each.
+    \draw[mem, draw=draworange, fill=draworange_l!30] (0,0) rectangle (4.5,3.25);
+    \node[ttl, anchor=west] at (0.15,2.92) {HBM (large, slow)};
+    \foreach \x/\lab/\row/\sty in {0.35/$\qc{\vc{Q}}$/2/qblk, 1.35/$\kc{\vc{K}}$/1/kblk,
+            2.35/$\vcl{\vc{V}}$/1/vblk, 3.35/$\vc{O}$/2/oblk} {
+        \draw[mat] (\x,0.3) rectangle ++(0.8,1.8);
+        \foreach \k in {1,2,3} \draw[drawgray!45, line width=0.3pt] (\x,{0.3+\k*0.45}) -- ++(0.8,0);
+        \draw[\sty] (\x,{0.3+\row*0.45}) rectangle ++(0.8,0.45);
+        \node[lbl] at ({\x+0.4},2.35) {\lab};
     }
-    \node[font=\scriptsize, text=drawred] at (2.25,0.18) {$\vc{A}\sim(T,T)$ never stored in HBM};
 
-    % SRAM box
-    \draw[mem, draw=drawgreen, fill=drawgreen_l!28] (6.15,0.18) rectangle (12.1,3.18);
-    \node[ttl, anchor=west] at (6.35,2.88) {On-chip SRAM (small, fast)};
-    \node[lbl, anchor=west, text=black!60] at (6.35,2.50) {$\approx 20$\,MB, $\approx 19$\,TB/s};
+    % SRAM: the scores of one pair of blocks and the output being accumulated.
+    \draw[mem, draw=drawgreen, fill=drawgreen_l!28] (7.0,0) rectangle (12.6,3.25);
+    \node[ttl, anchor=west] at (7.15,2.92) {SRAM (small, fast)};
+    \node[qblk, tile] (qi) at (7.7,2.1) {$\qc{\vc{Q}_i}$};
+    \node[kblk, tile] (kj) at (7.7,1.25) {$\kc{\vc{K}_j}$};
+    \node[vblk, tile] (vj) at (7.7,0.4) {$\vcl{\vc{V}_j}$};
+    \node[tfblk, minimum width=1.3cm, minimum height=0.6cm, font=\scriptsize] (sij) at (9.6,1.675)
+        {$\vc{S}_{ij}=\qc{\vc{Q}_i}\kc{\vc{K}_j}^{\top}$};
+    \node[oblk, minimum width=1.0cm, minimum height=1.25cm, align=center, font=\scriptsize] (oi) at (11.75,1.05)
+        {add to\\$\vc{O}_i$};
+    \draw[tfarr] (qi.east) -- (qi.east -| sij.west);
+    \draw[tfarr] (kj.east) -- (kj.east -| sij.west);
+    \draw[tfarr] (sij.east) -- (sij.east -| oi.west);
+    \draw[tfarr] (vj.east) -- (vj.east -| oi.west);
 
-    % Tile computation inside SRAM
-    \node[qblk, minimum width=0.72cm, minimum height=0.48cm, font=\scriptsize] (qi) at (6.85,1.82) {$\qc{\vc{Q}_i}$};
-    \node[kblk, minimum width=0.72cm, minimum height=0.48cm, font=\scriptsize] (kj) at (6.85,1.02) {$\kc{\vc{K}_j}$};
-    \node[tfblk, minimum width=1.65cm, minimum height=0.68cm, align=center, font=\scriptsize] (sm) at (8.75,1.52) {block scores\\and softmax};
-    \node[vblk, minimum width=0.72cm, minimum height=0.48cm, font=\scriptsize] (vj) at (8.75,0.62) {$\vcl{\vc{V}_j}$};
-    \node[oblk, minimum width=1.35cm, minimum height=0.72cm, align=center, font=\scriptsize] (oi) at (11.15,1.15) {update\\$\vc{O}_i$};
-
-    \draw[tfarr] (qi.east) -- (sm.west |- qi.east);
-    \draw[tfarr] (kj.east) -- (sm.west |- kj.east);
-    \draw[tfarr] (sm.east) -- (oi.west |- sm.east);
-    \draw[tfarr] (vj.east) -- (oi.west |- vj.east);
-
-    % Transfer arrows between HBM and SRAM
-    \draw[tfarr, line width=0.8pt] (4.5,2.15) -- (6.15,2.15)
-        node[midway, above=2pt, lbl] {load blocks};
-    \draw[tfarr, line width=0.8pt] (6.15,1.15) -- (4.5,1.15)
-        node[midway, below=2pt, lbl] {write $\vc{O}_i$};
+    % Transfers between HBM and SRAM.
+    \draw[tfarr, line width=0.8pt] (4.5,2.1) -- (7.0,2.1) node[midway, above=1pt, lbl] {$\qc{\vc{Q}_i}$, once};
+    \draw[tfarr, line width=0.8pt] (4.5,0.85) -- (7.0,0.85) node[midway, above=1pt, lbl] {$\kc{\vc{K}_j}$, $\vcl{\vc{V}_j}$, every $j$};
+    \draw[tfarr, line width=0.8pt] (oi.south) -- (11.75,-0.45) -| (3.75,0.3);
+    \node[lbl, anchor=north] at (7.7,-0.45) {$\vc{O}_i$, once};
 \end{tikzpicture}
