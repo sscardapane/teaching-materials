@@ -1,8 +1,7 @@
 % Written by Claude (2026-11-27): relative positional embeddings, moved out of
 % transformers.tex at Simone's request; taught in the modern-transformers deck
-% (NN and NNDS). Since 2026-12-02 this file holds the main path (RoPE); ALiBi,
-% NoPE and their combinations are in relative-positions-more.tex, in the
-% deck's optional section.
+% (NN and NNDS). Reordered on 2026-12-02: RoPE and ALiBi in the main path,
+% NoPE, interleaving and the summary table marked optional.
 
 \begin{frame}{Relative positional embeddings}
     \setlength{\parskip}{6pt}
@@ -145,5 +144,148 @@
     RoPE is applied in every attention layer, after the projections and
     before the scores. The base $b$ sets the slowest rotation: recent models
     raise it (Llama~3 uses \mbox{$b=500{,}000$}) to cover longer contexts.
+
+\end{frame}
+
+\begin{frame}{Attention with linear biases (ALiBi)}
+    \setlength{\parskip}{6pt}
+
+    \myalert{ALiBi} adds no embedding to $\vc{X}$; it subtracts from the
+    scores a penalty proportional to the distance:
+    \[
+        s_{t,t'}=\frac{\qc{\vc{q}_t^{\top}}\kc{\vc{k}_{t'}}}{\sqrt{D_k}}
+        -\eqnmarkbox[drawblue]{slope}{m_i}\,(t-t'),
+        \qquad t'\le t \,.
+    \]
+    \annotate[yshift=-0.8em]{below,right}{slope}{fixed slope of head $i$ (e.g., $1/2, 1/4, \ldots$)}
+    \vspace{0.6em}
+
+    The penalty is not trained. Heads with a large slope look at nearby
+    tokens, heads with a small one at the whole past. Models trained on short
+    sequences still work on longer ones.
+
+    \SlideSource{Press et al. (2022), \textit{Train short, test long: Attention with linear biases enables input length extrapolation}, ICLR.}
+
+\end{frame}
+
+\begin{frame}{Visualizing ALiBi}
+    \centering
+    \vspace{0.5em}
+    \begin{tikzpicture}[x=0.58cm, y=0.58cm,
+            cell/.style={draw=drawgray!70, line width=0.4pt},
+            mlab/.style={font=\small},
+            num/.style={font=\scriptsize, text=black!70},
+            inf/.style={font=\tiny, text=drawred},
+        ]
+        % Bias matrix: -(t - t') below the diagonal, -inf above
+        \foreach \r in {0,...,4} \foreach \c in {0,...,4} {
+                \ifnum\c>\r
+                    \draw[cell, fill=drawred!12] (\c,-\r) rectangle ++(1,-1);
+                    \node[inf] at ({\c+0.5},{-\r-0.5}) {$-\infty$};
+                \else
+                    \pgfmathtruncatemacro{\d}{\r-\c}
+                    \pgfmathtruncatemacro{\sh}{6*\d}
+                    \draw[cell, fill=drawblue!\sh] (\c,-\r) rectangle ++(1,-1);
+                    \node[num] at ({\c+0.5},{-\r-0.5}) {$\ifnum\d=0 0\else -\d\fi$};
+                \fi
+            }
+        \node[mlab] at (2.5,-6) {bias $/\,m_i$};
+        % Two heads
+        \foreach \x/\m/\rows in {
+        8.5/{m_i=1}/{{85},{23,62},{8,21,57},{3,7,20,55},{1,3,7,20,54}},
+        16/{m_i=1/4}/{{85},{37,48},{22,28,36},{14,18,23,30},{10,12,16,21,26}}} {
+        \foreach \r in {0,...,4} \foreach \c in {0,...,4}
+        \draw[cell, fill=white] ({\x+\c},-\r) rectangle ++(1,-1);
+        \foreach \row [count=\r from 0] in \rows {
+            \foreach \v [count=\c from 0] in \row {
+                \draw[cell, fill=black!\v] ({\x+\c},-\r) rectangle ++(1,-1);
+            }
+        }
+        \node[mlab] at ({\x+2.5},-6) {$\vc{A}$, $\m$};
+        }
+        \draw[-{Stealth[length=5pt]}, drawgray, line width=0.6pt] (5.4,-2.5) -- (8.1,-2.5)
+        node[midway, above=1pt, font=\small] {softmax};
+    \end{tikzpicture}
+
+    \vspace{1.2em}
+    {\small Attention weights when all the scores $\qc{\vc{q}_t^{\top}}\kc{\vc{k}_{t'}}$
+        are equal. A large slope gives a soft local window, a small one an
+        almost uniform average over the past.\par}
+
+\end{frame}
+
+\begin{frame}{No positional embeddings (NoPE) (optional)}
+    \setlength{\parskip}{6pt}
+
+    In a decoder, the causal mask already breaks the equivariance: token $t$
+    attends to exactly $t+1$ tokens. For example, a head with equal scores
+    outputs $\vc{h}_t=\frac{1}{t+1}\sum_{t'\le t}\vcl{\vc{v}_{t'}}$, where the
+    contribution of the first token shrinks as $1/(t+1)$: later layers can
+    read the position from it.
+
+    Causal language models with \myalert{no positional embeddings} (NoPE)
+    train almost as well as with them, and degrade less on sequences longer
+    than those seen in training.
+
+    This only works for decoders: without the mask, an encoder with no
+    positional embeddings is still equivariant.
+
+    \SlideSource{Haviv et al. (2022), \textit{Transformer language models without positional encodings still learn positional information}, Findings of EMNLP;
+        Kazemnejad et al. (2023), \textit{The impact of positional encoding on length generalization in transformers}, NeurIPS.}
+
+\end{frame}
+
+\begin{frame}{Interleaving RoPE and NoPE (optional)}
+    \setlength{\parskip}{6pt}
+
+    \centering
+    \vspace{0.3em}
+    \begin{tikzpicture}[x=1cm, y=1cm,
+            rl/.style={tfblk, minimum width=1.2cm, minimum height=1.05cm, align=center, font=\footnotesize},
+            nl/.style={rl, tfnorm, minimum width=1.2cm, minimum height=1.05cm}]
+        \node[font=\small] (in) at (-0.3,0) {$\vc{X}$};
+        \foreach \i/\kind in {0/r,1/r,2/r,3/n,4/r,5/r,6/r,7/n} {
+                \if\kind r
+                    \node[rl] (b\i) at ({1.1+\i*1.5},0) {RoPE\\local};
+                \else
+                    \node[nl] (b\i) at ({1.1+\i*1.5},0) {NoPE\\global};
+                \fi
+            }
+        \draw[tfarr] (in) -- (b0);
+        \foreach \i [evaluate=\i as \j using int(\i+1)] in {0,...,6}
+        \draw[tfarr] (b\i) -- (b\j);
+        \draw[tfarr] (b7) -- ++(1,0) node[right, font=\small] {$\cdots$};
+        \draw[decorate, decoration={brace, amplitude=5pt, mirror}, drawgray]
+        ([yshift=-4pt]b0.south west) -- ([yshift=-4pt]b3.south east)
+        node[midway, below=6pt, tflab] {repeated through the stack};
+    \end{tikzpicture}
+    \par\vspace{0.6em}
+    \justifying
+
+    Recent models combine both, for example three RoPE layers, then one NoPE
+    layer, repeated through the stack.
+
+    The RoPE layers handle word order among nearby tokens, often restricted to
+    a window of recent tokens (later in this lecture). The NoPE layers retrieve from the
+    whole context, with no rotation angle that was never seen in training.
+    Examples: Llama 4, Command A, SmolLM3.
+
+    \SlideSource{Yang et al. (2025), \textit{Rope to Nope and back again: A new hybrid attention strategy}.}
+
+\end{frame}
+
+\begin{frame}{Positional embeddings at a glance (optional)}
+
+    \small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}p{0.17\textwidth}p{0.2\textwidth}p{0.11\textwidth}p{0.2\textwidth}p{0.24\textwidth}@{}}
+        \textbf{Method} & \textbf{Position enters}                 & \textbf{Trained} & \textbf{Longer sequences} & \textbf{Used in}      \\
+        \hline
+        Learned         & added to $\vc{X}$                        & yes              & no                        & BERT, GPT-2, ViT      \\
+        Sinusoidal      & added to $\vc{X}$                        & no               & only in theory            & original transformer  \\
+        ALiBi           & bias on the scores                       & no               & yes                       & BLOOM, MPT            \\
+        RoPE            & rotation of $\qc{\vc{q}}$, $\kc{\vc{k}}$ & no               & degrades                  & most current LLMs     \\
+        NoPE            & causal mask only                         & no               & better than RoPE          & interleaved with RoPE \\
+    \end{tabular}
 
 \end{frame}

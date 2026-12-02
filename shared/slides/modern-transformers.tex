@@ -3,10 +3,6 @@
 % course-specific sentences.
 
 
-\section{The modern transformer block}
-
-\subsection{Normalization and the MLP}
-
 \begin{frame}{From 2017 to today}
     \setlength{\parskip}{5pt}
 
@@ -95,6 +91,38 @@
 
 \end{frame}
 
+\begin{frame}{Removing the biases (optional)}
+    \setlength{\parskip}{6pt}
+
+    The original block has a bias in every linear layer and in every
+    LayerNorm. Most recent language models remove all of them, for a few
+    reasons:
+
+    \begin{itemize}
+        \setlength{\itemsep}{4pt}
+        \item They are a tiny fraction of the model: in GPT-2 (small), biases
+              and LayerNorm parameters are about $0.12$M out of $124$M.
+        \item Some of them have no effect. For example, a bias $\vc{b}$ on the
+              keys adds the same value $\qc{\vc{q}_t^{\top}}\vc{b}$ to all the
+              scores of token $t$, which is ignored by the softmax:
+              \[
+                  \operatorname{softmax}_{t'}\big(\qc{\vc{q}_t^{\top}}(\kc{\vc{k}_{t'}}+\vc{b})\big)
+                  =\operatorname{softmax}_{t'}\big(\qc{\vc{q}_t^{\top}}\kc{\vc{k}_{t'}}\big) \,.
+              \]
+        \item Empirically, training large models is more stable without them.
+    \end{itemize}
+
+    RMSNorm only keeps the gain $\boldsymbol{\gamma}$ which\NNDSorNN{, as discussed in the
+    lecture on deeper models,}{} can be absorbed by the next linear layer: \NNDSorNN{\mbox{$\vc{W}(\boldsymbol{\gamma}\odot\vc{u})=(\vc{W}\operatorname{diag}(\boldsymbol{\gamma}))\vc{u}$}.}{$\vc{W}(\boldsymbol{\gamma}\odot\vc{u})=(\vc{W}\operatorname{diag}(\boldsymbol{\gamma}))\vc{u}$.}
+
+    \SlideSource{\href{https://arxiv.org/abs/2204.02311}{Chowdhery et al., PaLM (2023)}, JMLR.}
+
+\end{frame}
+
+\section{Modern MLP blocks}
+
+\subsection{Gated MLPs and mixtures of experts}
+
 \begin{frame}{The MLP: SwiGLU}
     \setlength{\parskip}{5pt}
 
@@ -120,6 +148,185 @@
     \SlideSource{\href{https://arxiv.org/abs/2002.05202}{Shazeer (2020)}; \href{https://arxiv.org/abs/2302.13971}{Touvron et al., LLaMA (2023)}.}
 
 \end{frame}
+
+\begin{frame}{Sparse MoE in a transformer block}
+    \setlength{\parskip}{4pt}
+    \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+
+    Inside a transformer block, we can replace the SwiGLU MLP with $E$ parallel
+    SwiGLU experts $f_1,\ldots,f_E$ and a linear router
+    $\vc{r}_t=\vc{W}_r\vc{x}_t$. \vspace{1em}
+
+    \begin{columns}[c,onlytextwidth]
+        \begin{column}{0.56\textwidth}
+            \setlength{\parskip}{4pt}%
+            For each token $\vc{x}_t$, we select the top-$k$ experts
+            $\mathcal{S}_t=\operatorname{TopK}(\vc{r}_t, k)$ and weight them
+            with a softmax:
+            \[
+                \operatorname{MoE}(\vc{x}_t)=\sum_{e\in\mathcal{S}_t} a_{t,e}\,f_e(\vc{x}_t) \,,
+            \]
+            \[
+                a_{t,e}=\frac{\exp(r_{t,e})}{\sum_{j\in\mathcal{S}_t}\exp(r_{t,j})} \,.
+            \]
+        \end{column}
+        \begin{column}{0.41\textwidth}
+            \centering
+            \scalebox{0.80}{\input{../../shared/assets/images/lecture_4/moe.tex}}
+        \end{column}
+    \end{columns}
+
+    \smallskip
+    This decouples \myalert{total parameters} (capacity) from \myalert{active
+    parameters} (FLOPs per token): e.g., Mixtral~8$\times$7B ($E=8$, $k=2$)
+    has $46.7$B total parameters but only $12.9$B active.
+
+    \SlideSource{\href{https://arxiv.org/abs/1701.06538}{Shazeer et al. (2017)}; \href{https://arxiv.org/abs/2101.03961}{Fedus et al., Switch Transformers (2022)}; \href{https://arxiv.org/abs/2401.04088}{Jiang et al., Mixtral (2024)}.}
+
+\end{frame}
+
+\begin{frame}{Fine-grained and shared experts (optional)}
+    \setlength{\parskip}{4pt}
+    \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{4pt}
+
+    Recent models split coarse experts into many smaller ones and keep one or
+    more \myalert{shared experts} that run on every token:
+    \[
+        \operatorname{MoE}(\vc{x}_t)
+        = f_{\text{shared}}(\vc{x}_t)
+        + \sum_{e\in\mathcal{S}_t} a_{t,e}\,f_e(\vc{x}_t) \,.
+    \]
+
+    \centering
+    \input{../../shared/assets/images/transformers/moe_fine_grained.tex}
+    \par\vspace{-0.4em}
+    \justifying
+
+    Finer experts increase the combinations $\binom{E}{k}$ at the same active
+    FLOPs, while the shared expert holds common features (e.g., DeepSeek-V3:
+    $256$ routed with $k=8$ plus $1$ shared; $671$B total, $37$B active).
+
+    \SlideSource{\href{https://arxiv.org/abs/2401.06066}{Dai et al., DeepSeekMoE (2024)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-V3 (2024)}; \href{https://arxiv.org/abs/2505.09388}{Qwen3 (2025)}.}
+
+\end{frame}
+
+\begin{frame}{Router collapse and load balancing}
+    \setlength{\parskip}{4pt}
+
+    Sparse routers suffer from \myalert{router collapse}: experts picked early
+    receive more updates, improve faster, and attract nearly all tokens.
+
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsblue,courseheight={moe-bal}{0.32\textheight},boxsep=1mm,top=1.5mm,bottom=1.5mm]\footnotesize
+                \textbf{\color{darkcerulean}Auxiliary load-balancing loss}\par
+                We add $\mathcal{L}_{\text{aux}} = \alpha E \sum_{e=1}^{E} f_e\,P_e$
+                to the training loss, where $f_e$ is the fraction of tokens
+                routed to expert $e$ and $P_e$ its mean router probability
+                (minimized when both are $1/E$). A large $\alpha$ can hurt
+                language modeling.
+            \end{tcolorbox}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsgreen,courseheight={moe-bal}{0.32\textheight},boxsep=1mm,top=1.5mm,bottom=1.5mm]\footnotesize
+                \textbf{\color{darkgreen}Auxiliary-loss-free balancing}\par
+                We add a per-expert scalar bias $b_e$ \emph{only} inside
+                $\operatorname{TopK}(r_{t,e}+b_e)$, not in the weight
+                $a_{t,e}$. After each step, we lower $b_e$ for overloaded
+                experts and raise it for underloaded ones, with no competing
+                gradient term.
+            \end{tcolorbox}
+        \end{column}
+    \end{columns}
+
+    \smallskip
+    When experts sit on different GPUs, each expert often has a fixed token
+    buffer (\myalert{capacity factor}), so skewed routing drops tokens or
+    stalls devices.
+
+    \SlideSource{\href{https://arxiv.org/abs/2101.03961}{Fedus et al., Switch Transformers (2022)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-AI, DeepSeek-V3 (2024)}.}
+
+\end{frame}
+
+\begin{frame}{MoE at inference: compute versus memory}
+    \setlength{\parskip}{6pt}
+
+    A sparse MoE reduces FLOPs per token, but it does not reduce the size of
+    the model in memory:
+
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsgreen,courseheight={moe-inf}{0.30\textheight}]\small
+                \textbf{\color{darkgreen}Compute per token}\par
+                Each token runs only $k$ experts, so FLOPs match a much
+                smaller dense model (e.g., $37$B active in DeepSeek-V3 instead
+                of $671$B).
+            \end{tcolorbox}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsorange,courseheight={moe-inf}{0.30\textheight}]\small
+                \textbf{\color{draworange}Memory footprint}\par
+                We do not know which experts the next token will pick, so
+                \textbf{all $E$ experts} must sit in GPU memory ($671$B in
+                16-bit is $\approx 1.3$\,TB).
+            \end{tcolorbox}
+        \end{column}
+    \end{columns}
+
+    \medskip
+    For a single sequence, decoding only reads the active experts' weights
+    from GPU memory at each step, which is fast. With a large batch,
+    different tokens touch nearly all experts, so memory bandwidth and
+    cross-GPU communication become the bottleneck.
+
+    \SlideSource{\href{https://arxiv.org/abs/2101.03961}{Fedus et al. (2022)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-AI, DeepSeek-V3 (2024)}.}
+
+\end{frame}
+
+\begin{frame}{Parallel blocks (optional)}
+    \setlength{\parskip}{5pt}
+
+    \myalert{Parallel} variants perform the MHA and MLP operations in
+    parallel, on the same normalized input:
+    $\vc{H}=\vc{X}+\operatorname{MHA}(\operatorname{Norm}(\vc{X}))+\operatorname{MLP}(\operatorname{Norm}(\vc{X}))$.
+
+    \vspace{0.2em}
+    \centering
+    \begin{tikzpicture}[x=1.17cm, y=1cm,
+            pb/.style={tfblk, minimum width=1.5cm, minimum height=0.6cm},
+            pn/.style={tfnorm, minimum width=1.5cm, minimum height=0.6cm},
+            skip/.style={tfarr, drawgray!70},
+        ]
+        \node[font=\small] (x) at (0,0) {$\vc{X}$};
+        \node[pn] (n) at (2.0,0) {Norm};
+        \node[pb] (a) at (4.6,0) {MHA};
+        \node[pb] (f) at (4.6,-1.0) {MLP};
+        \node[tfsum] (m) at (6.9,0) {$+$};
+        \node[font=\small] (y) at (8.3,0) {$\vc{H}$};
+        \draw[tfarr] (x) -- (n);
+        \draw[tfarr] (n) -- (a);
+        \draw[tfarr] (a) -- (m);
+        \draw[tfarr] (3.3,0) |- (f.west);
+        \draw[tfarr] (f.east) -| (m.south);
+        \draw[tfarr] (m) -- (y);
+        \draw[skip] (0.7,0) -- (0.7,0.65) -| (m);
+        \fill[drawgray] (0.7,0) circle (1.3pt); \fill[drawgray] (3.3,0) circle (1.3pt);
+    \end{tikzpicture}
+    \par\vspace{0.3em}
+    \justifying
+
+    In this way, the initial and final projections of the MLP and MHA layers
+    can be fused, each in a single matrix product.
+
+    PaLM reports about $15\%$ faster training, with no loss in quality for
+    its larger models. However, most open language models (e.g., Llama, Qwen,
+    Gemma) still use the sequential block.
+
+    \SlideSource{\href{https://arxiv.org/abs/2302.05442}{Dehghani et al., ViT-22B (2023)}, ICML; \href{https://arxiv.org/abs/2204.02311}{Chowdhery et al., PaLM (2023)}, JMLR.}
+
+\end{frame}
+
+\section{Modern positional embeddings}
 
 \subsection{Relative positional embeddings}
 
@@ -147,9 +354,9 @@
 
 \end{frame}
 
-\section{Generating text}
+\section{Efficient inference}
 
-\subsection{The KV cache}
+\subsection{KV cache, block-wise attention and quantization}
 
 \begin{frame}{Prefill and decode}
     \setlength{\parskip}{6pt}
@@ -164,15 +371,44 @@
               must attend to all the previous ones.
     \end{itemize}
 
-    Because of the causal mask, a new token does not change the hidden states
-    of the previous ones (in any layer), so recomputing their \kc{keys} and
-    \vcl{values} at every step is wasteful.
+    The two phases stress GPU hardware in very different ways:
+
+    \centering
+    \renewcommand{\arraystretch}{1.2}
+    {\footnotesize
+    \begin{tabular}{@{}p{0.13\textwidth}p{0.29\textwidth}p{0.5\textwidth}@{}}
+        \textbf{Phase} & \textbf{Main operation} & \textbf{Primary bottleneck} \\
+        \hline
+        Prefill & Matrix-matrix products & \leavevmode\myalert{Compute-bound}; quadratic attention memory $\vc{A}\sim(T,T)$ \\
+        Decode & Matrix-vector products & \leavevmode\myalert{Memory-bandwidth-bound}: all the weights are read at every step \\
+    \end{tabular}}
+
+    \SlideSource{\href{https://arxiv.org/abs/2211.05102}{Pope et al. (2023)}; \href{https://arxiv.org/abs/2402.16363}{Yuan et al., LLM Inference Unveiled (2024)}.}
+
+\end{frame}
+
+\begin{frame}{The bottlenecks of inference}
+    \setlength{\parskip}{6pt}
+
+    During decode, each new token needs the \kc{keys} and \vcl{values} of all
+    the previous tokens, in every layer. Because of the causal mask, they never
+    change, so recomputing them at every step is wasteful:
 
     \begin{tcolorbox}[nndsgreen]
         \textbf{\color{darkgreen}KV cache}: in every layer, we store the
         \kc{keys} and \vcl{values} of all past tokens, and we compute
         $\qc{\vc{q}}$, $\kc{\vc{k}}$, $\vcl{\vc{v}}$ only for the new token.
     \end{tcolorbox}
+
+    Each technique in this section targets one of the bottlenecks:
+    {\small
+    \begin{itemize}
+        \setlength{\itemsep}{2pt}
+        \item \myalert{KV cache}: no recomputation, but it grows with $T$ (made smaller in the next section).
+        \item \myalert{Block-wise attention}: never stores $\vc{A}$ in GPU memory.
+        \item \myalert{Quantization}: fewer bytes to read for weights and caches.
+        \item \myalert{Speculative decoding}: uses the idle compute during decode.
+    \end{itemize}}
 
 \end{frame}
 
@@ -265,9 +501,251 @@
 
 \end{frame}
 
-\section{Smaller caches}
+\begin{frame}{Managing the KV cache: PagedAttention (optional)}
+    \setlength{\parskip}{4pt}
 
-\subsection{Sharing keys and values among heads}
+    In serving, answer lengths are unknown; pre-allocating a contiguous buffer
+    up to $T_{\max}$ for every request wastes most of GPU memory:
+
+    \centering
+    \input{../../shared/assets/images/transformers/paged_attention.tex}
+    \par\vspace{-0.3em}
+    \justifying
+
+    \myalert{PagedAttention} (vLLM) borrows virtual memory paging: each KV
+    cache is split into fixed-size blocks (e.g., $16$ tokens) allocated on
+    demand in non-contiguous physical memory via a block table. This removes
+    fragmentation and lets requests with a common system prompt share KV
+    blocks.
+
+    \SlideSource{\href{https://arxiv.org/abs/2309.06180}{Kwon et al., vLLM / PagedAttention (2023)}, SOSP.}
+
+\end{frame}
+
+\begin{frame}{GPU memory hierarchy: HBM versus SRAM}
+    \setlength{\parskip}{6pt}
+
+    In the last lecture, we saw that storing $\vc{A}\sim(T,T)$ alone takes
+    $69$\,GB at $T=32{,}768$. Even when it fits, standard attention writes
+    $\vc{S}=\qc{\vc{Q}}\kc{\vc{K}}^{\top}$ to main GPU memory, reads it back
+    for softmax, writes $\vc{A}$, and reads $\vc{A}$ again to multiply by
+    $\vcl{\vc{V}}$.
+
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsorange,courseheight={mem-hier}{0.27\textheight}]\small
+                \textbf{\color{draworange}HBM (main GPU memory)}\par
+                Large ($40$-$80$\,GB on an A100/H100), relatively slow
+                ($\approx 1.5$-$2$\,TB/s on A100; $3.35$\,TB/s on H100).
+            \end{tcolorbox}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsgreen,courseheight={mem-hier}{0.27\textheight}]\small
+                \textbf{\color{darkgreen}On-chip SRAM}\par
+                Tiny ($\approx 20$\,MB total on an A100), roughly $10\times$
+                faster ($\approx 19$\,TB/s).
+            \end{tcolorbox}
+        \end{column}
+    \end{columns}
+
+    \medskip
+    Standard attention is slow because of $\mathcal{O}(T^2)$ reads and writes
+    to HBM, not because of FLOPs.
+
+    \SlideSource{\href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS.}
+
+\end{frame}
+
+\begin{frame}{Attention block by block}
+    \setlength{\parskip}{4pt}
+
+    The goal is to compute attention in blocks that fit in SRAM. We load a
+    block of queries and a block of keys and values, compute their scores and
+    their contribution to the output on chip, and write only the output back
+    to HBM:
+
+    \centering
+    \input{../../shared/assets/images/transformers/blockwise_attention.tex}
+    \par\vspace{-0.2em}
+    \justifying
+
+    The scores and $\vc{A}$ are never stored, so memory goes from
+    $\mathcal{O}(T^2)$ to $\mathcal{O}(T)$. This is how
+    \myalert{FlashAttention} (inside \pythoninline{F.scaled_dot_product_attention})
+    computes exact attention, $2$-$4\times$ faster at the same FLOPs. The
+    only difficulty is the softmax, which needs all the scores of a row.
+
+    \SlideSource{\href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS; \href{https://arxiv.org/abs/2307.08691}{Dao, FlashAttention-2 (2023)}, ICLR.}
+
+\end{frame}
+
+\begin{frame}{Online (lazy) softmax}
+    \setlength{\parskip}{4pt}
+    \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+
+    Safe softmax over $s_1,\ldots,s_T$ subtracts $m=\max_j s_j$ and divides by
+    $\ell=\sum_j e^{s_j-m}$. We can still go through the keys (and values) in
+    blocks, keeping three running quantities:
+
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm,
+            sblk/.style={draw=kcolor, fill=kcolor!25, rounded corners=2pt, minimum width=1.7cm, minimum height=0.45cm, font=\scriptsize},
+            st/.style={draw=drawgreen, fill=drawgreen_l!80, rounded corners=2pt, minimum width=1.7cm, minimum height=0.45cm, font=\scriptsize},
+        ]
+        \foreach \i/\lab in {1/{$s_1,\ldots,s_4$}, 2/{$s_5,\ldots,s_8$}, 3/{$s_9,\ldots,s_{12}$}} {
+            \node[sblk] (b\i) at ({2.6*\i},0.75) {\lab};
+            \node[st] (m\i) at ({2.6*\i},0) {$m,\ \ell,\ \tilde{\vc{o}}$};
+            \draw[tfarr] (b\i) -- (m\i);
+        }
+        \draw[tfarr] (m1) -- (m2); \draw[tfarr] (m2) -- (m3);
+        \node[font=\scriptsize] (o) at (10.4,0) {$\vc{o}=\tilde{\vc{o}}/\ell$};
+        \draw[tfarr] (m3) -- (o);
+    \end{tikzpicture}
+    \par
+    \justifying
+
+    Suppose the previous blocks gave $m$, $\ell$ and the unnormalized output
+    $\tilde{\vc{o}}=\sum_j e^{s_j-m}\vcl{\vc{v}_j}$. When a new block with
+    local max $m_{\text{new}}$ arrives, we set $m'=\max(m,m_{\text{new}})$ and
+    rescale the old accumulators by $\alpha=e^{m-m'}$:
+    \[
+        \ell' = \eqnmarkbox[draworange]{resc}{\alpha}\,\ell
+        + \sum_{j\in\text{block}} e^{s_j-m'} \,,
+        \qquad
+        \tilde{\vc{o}}' = \alpha\,\tilde{\vc{o}}
+        + \sum_{j\in\text{block}} e^{s_j-m'}\vcl{\vc{v}_j} \,.
+    \]
+    \annotate[yshift=-0.45em]{below,left}{resc}{rescale factor $e^{m-m'}\le 1$}
+    \vspace{0.3em}
+
+    After the last block, a single division gives the \myalert{exact} output,
+    without ever storing all $T$ scores at once.
+
+    \SlideSource{\href{https://arxiv.org/abs/1805.02867}{Milakov and Gimelshein (2018)}; \href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS.}
+
+\end{frame}
+
+\begin{frame}{Quantization}
+    \setlength{\parskip}{6pt}
+
+    Because decoding is limited by reading weights and caches from HBM,
+    storing numbers in fewer bits cuts both memory usage and latency:
+    \begin{itemize}
+        \setlength{\itemsep}{4pt}
+        \item \myalert{Weight quantization} (e.g., 16-bit $\to$ FP8 or
+              INT4/FP4): a $70$B model shrinks from $\approx 140$\,GB to
+              $\approx 35$\,GB in 4-bit, fitting on one GPU and reading
+              $4\times$ fewer bytes per step.
+        \item \myalert{KV-cache quantization} (e.g., FP8 or INT4): cuts cache
+              memory and bandwidth by another $2$-$4\times$ at long contexts.
+    \end{itemize}
+
+    In \myalert{post-training quantization} (e.g., GPTQ, AWQ), we quantize
+    weights in small blocks with per-block scales; quantizing activations is
+    harder because a few channels carry large outliers (LLM.int8()). Recent
+    frontier models instead train natively in FP8 (DeepSeek-V3) or FP4
+    (Inkling 2, DeepSeek-V4) with fine-grained block scaling.
+
+    \SlideSource{\href{https://arxiv.org/abs/2208.07339}{Dettmers et al., LLM.int8() (2022)}; \href{https://arxiv.org/abs/2210.17323}{Frantar et al., GPTQ (2023)}; \href{https://arxiv.org/abs/2306.00978}{Lin et al., AWQ (2024)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-V3 (2024)}.}
+
+\end{frame}
+
+\begin{frame}{Speculative decoding: draft and verify}
+    \setlength{\parskip}{4pt}
+
+    Because decode is memory-bound, scoring $\gamma+1$ tokens in parallel
+    takes nearly the same time as $1$. \myalert{Speculative decoding} uses
+    this in two steps:
+    {\small
+    \begin{enumerate}
+        \setlength{\itemsep}{1pt}
+        \item A small \textbf{draft} model $q$ proposes $\gamma$ candidate
+              tokens $\hat{z}_1,\ldots,\hat{z}_\gamma$.
+        \item The large \textbf{target} model $p$ scores all $\gamma+1$
+              positions in \textbf{one parallel pass}, accepting the valid
+              prefix plus one corrected or bonus token.
+    \end{enumerate}}
+
+    \centering
+    \input{../../shared/assets/images/transformers/speculative_decoding.tex}
+    \par\vspace{-0.2em}
+    \justifying
+
+    {\small For greedy decoding, we accept $\hat{z}_i$ while it matches
+    $\argmax p$. For sampling, a modified acceptance rule keeps the exact
+    distribution of $p$ (next slide).}
+
+    \SlideSource{\href{https://arxiv.org/abs/2211.17192}{Leviathan et al. (2023)}, ICML; \href{https://arxiv.org/abs/2302.01318}{Chen et al. (2023)}.}
+
+\end{frame}
+
+\begin{frame}{Speculative decoding: keeping the target distribution (optional)}
+    \small\setlength{\parskip}{4pt}
+    \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+
+    At a drafted position, let $q(x)$ be the draft distribution and $p(x)$ the
+    target distribution. Given a candidate $x\sim q$:
+    \begin{itemize}
+        \setlength{\itemsep}{2pt}
+        \item We \myalert{accept} $x$ with probability
+              $\min\!\big(1,\,p(x)/q(x)\big)$ (always if $p(x)\ge q(x)$).
+        \item If \myalert{rejected}, we discard all later draft tokens and
+              resample from the residual distribution
+              $p'(x)=\max(0,\,p(x)-q(x))\big/\sum_{x'}\max(0,\,p(x')-q(x'))$.
+    \end{itemize}
+
+    The total probability of emitting token $x$ is then \emph{identically} $p(x)$:
+    \[\begin{aligned}
+        P(x) &= \underbrace{q(x)\min\!\Big(1,\frac{p(x)}{q(x)}\Big)}_{\text{accepted directly}}
+        + \underbrace{\Big(1-\sum_{x'}\min(q(x'),p(x'))\Big)\,p'(x)}_{\text{rejected, then resampled}} \\
+        &= \min(q(x),p(x)) + \max(0,\,p(x)-q(x)) = p(x) \,,
+    \end{aligned}\]
+    since $1-\sum_{x'}\min(q,p)=\sum_{x'}\max(0,p-q)$. We get $2$-$3\times$
+    faster generation with \myalert{zero change} in the model's distribution.
+
+    \SlideSource{\href{https://arxiv.org/abs/2211.17192}{Leviathan et al. (2023)}, ICML; \href{https://arxiv.org/abs/2302.01318}{Chen et al. (2023)}.}
+
+\end{frame}
+
+\begin{frame}{Multi-token prediction (MTP) as a drafter (optional)}
+    \setlength{\parskip}{5pt}
+
+    Maintaining a separate draft model is inconvenient: it must share the same
+    tokenizer, stay aligned with the target model, and keep its own KV cache.
+
+    \myalert{Multi-token prediction} (MTP) adds lightweight extra heads (e.g.,
+    one small block per offset) to predict $z_{t+2}, z_{t+3}, \ldots$ from the
+    main hidden state:
+
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsblue,courseheight={mtp-role}{0.25\textheight},boxsep=1mm,top=1.5mm,bottom=1.5mm]\small
+                \textbf{\color{darkcerulean}During training}\par
+                Predicting several future tokens at every position gives
+                denser supervision and improves downstream quality.
+            \end{tcolorbox}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsgreen,courseheight={mtp-role}{0.25\textheight},boxsep=1mm,top=1.5mm,bottom=1.5mm]\small
+                \textbf{\color{darkgreen}During inference}\par
+                The MTP heads act as a \textbf{built-in drafter} for
+                speculative decoding, reusing the main hidden states at low
+                cost.
+            \end{tcolorbox}
+        \end{column}
+    \end{columns}
+
+    \smallskip
+    Because it helps both training and inference, MTP is now standard in
+    recent open models (e.g., DeepSeek-V3/V4, Qwen3.8, Inkling 2).
+
+    \SlideSource{\href{https://arxiv.org/abs/2404.19737}{Gloeckle et al. (2024)}, ICML; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-AI, DeepSeek-V3 (2024)}.}
+
+\end{frame}
+
+\section{Modern attention layers}
+
+\subsection{Smaller caches: grouped and local attention}
 
 \begin{frame}{Multi-query and grouped-query attention}
     \setlength{\parskip}{6pt}
@@ -319,449 +797,7 @@
 
 \end{frame}
 
-\subsection{Restricting attention to a window}
-
-\begin{frame}{Sliding-window attention}
-    \setlength{\parskip}{6pt}
-
-    The previous variants reduce the size of each cached token. We can also
-    reduce the number of cached tokens: in \myalert{sliding-window attention},
-    each token only attends to the $w$ most recent tokens (itself included).
-
-    \centering
-    \input{../../shared/assets/images/transformers/sliding_window_masks.tex}
-    \par\vspace{-0.8em}
-    \justifying
-
-    We only change the mask. The cost of a layer goes from
-    $\mathcal{O}(T^2)$ to $\mathcal{O}(Tw)$, and when decoding we keep only
-    the last $w$ \kc{keys} and \vcl{values} (a cache of fixed size).
-
-    \SlideSource{\href{https://arxiv.org/abs/2004.05150}{Beltagy et al., Longformer (2020)}; \href{https://arxiv.org/abs/2310.06825}{Jiang et al., Mistral 7B (2023)}.}
-
-\end{frame}
-
-\begin{frame}{Interleaving local and global layers}
-    \setlength{\parskip}{6pt}
-
-    \centering
-    \vspace{0.2em}
-    \input{../../shared/assets/images/transformers/local_global.tex}
-    \par\vspace{-0.4em}
-    \justifying
-
-    Recent models alternate sliding-window (local) layers with full-attention
-    (global) layers, e.g., five local layers ($w=1024$) for each global one in
-    Gemma~3, or one every other layer ($w=128$) in gpt-oss. The local layers
-    handle nearby tokens, while the global layers retrieve from the entire
-    context.
-
-    Only the global layers have a cache that grows with $T$. For example,
-    Inkling 2 Small has 40 local and 8 global layers, with $8$ key/value heads
-    of size $128$: $2\cdot 8\cdot 8\cdot 128\cdot 2$ bytes $\approx 33$\,KB
-    per token, or about $33$\,GB for a context of $10^6$ tokens. With 48
-    global layers, this would be six times more.
-
-    \SlideSource{\href{https://arxiv.org/abs/2503.19786}{Gemma 3 (2025)}; \href{https://arxiv.org/abs/2508.10925}{OpenAI, gpt-oss model card (2025)}; \href{https://huggingface.co/thinkingmachines/Inkling-2-Small}{Thinking Machines, Inkling 2 Small (2026)}.}
-
-\end{frame}
-
-\section{Mixtures of experts}
-
-\subsection{Scaling parameters without scaling compute}
-
-\begin{frame}{Sparse MoE in a transformer block}
-    \setlength{\parskip}{4pt}
-    \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
-
-    Inside a transformer block, we can replace the SwiGLU MLP with $E$ parallel
-    SwiGLU experts $f_1,\ldots,f_E$ and a linear router
-    $\vc{r}_t=\vc{W}_r\vc{x}_t$. \vspace{1em}
-
-    \begin{columns}[c,onlytextwidth]
-        \begin{column}{0.56\textwidth}
-            \setlength{\parskip}{4pt}%
-            For each token $\vc{x}_t$, we select the top-$k$ experts
-            $\mathcal{S}_t=\operatorname{TopK}(\vc{r}_t, k)$ and weight them
-            with a softmax:
-            \[
-                \operatorname{MoE}(\vc{x}_t)=\sum_{e\in\mathcal{S}_t} a_{t,e}\,f_e(\vc{x}_t) \,,
-            \]
-            \[
-                a_{t,e}=\frac{\exp(r_{t,e})}{\sum_{j\in\mathcal{S}_t}\exp(r_{t,j})} \,.
-            \]
-        \end{column}
-        \begin{column}{0.41\textwidth}
-            \centering
-            \scalebox{0.80}{\input{../../shared/assets/images/lecture_4/moe.tex}}
-        \end{column}
-    \end{columns}
-
-    \smallskip
-    This decouples \myalert{total parameters} (capacity) from \myalert{active
-    parameters} (FLOPs per token): e.g., Mixtral~8$\times$7B ($E=8$, $k=2$)
-    has $46.7$B total parameters but only $12.9$B active.
-
-    \SlideSource{\href{https://arxiv.org/abs/1701.06538}{Shazeer et al. (2017)}; \href{https://arxiv.org/abs/2101.03961}{Fedus et al., Switch Transformers (2022)}; \href{https://arxiv.org/abs/2401.04088}{Jiang et al., Mixtral (2024)}.}
-
-\end{frame}
-
-\begin{frame}{Router collapse and load balancing}
-    \setlength{\parskip}{4pt}
-
-    Sparse routers suffer from \myalert{router collapse}: experts picked early
-    receive more updates, improve faster, and attract nearly all tokens.
-
-    \begin{columns}[T,onlytextwidth]
-        \begin{column}{0.48\textwidth}
-            \begin{tcolorbox}[nndsblue,courseheight={moe-bal}{0.32\textheight},boxsep=1mm,top=1.5mm,bottom=1.5mm]\footnotesize
-                \textbf{\color{darkcerulean}Auxiliary load-balancing loss}\par
-                We add $\mathcal{L}_{\text{aux}} = \alpha E \sum_{e=1}^{E} f_e\,P_e$
-                to the training loss, where $f_e$ is the fraction of tokens
-                routed to expert $e$ and $P_e$ its mean router probability
-                (minimized when both are $1/E$). A large $\alpha$ can hurt
-                language modeling.
-            \end{tcolorbox}
-        \end{column}
-        \begin{column}{0.48\textwidth}
-            \begin{tcolorbox}[nndsgreen,courseheight={moe-bal}{0.32\textheight},boxsep=1mm,top=1.5mm,bottom=1.5mm]\footnotesize
-                \textbf{\color{darkgreen}Auxiliary-loss-free balancing}\par
-                We add a per-expert scalar bias $b_e$ \emph{only} inside
-                $\operatorname{TopK}(r_{t,e}+b_e)$, not in the weight
-                $a_{t,e}$. After each step, we lower $b_e$ for overloaded
-                experts and raise it for underloaded ones, with no competing
-                gradient term.
-            \end{tcolorbox}
-        \end{column}
-    \end{columns}
-
-    \smallskip
-    When experts sit on different GPUs, each expert often has a fixed token
-    buffer (\myalert{capacity factor}), so skewed routing drops tokens or
-    stalls devices.
-
-    \SlideSource{\href{https://arxiv.org/abs/2101.03961}{Fedus et al., Switch Transformers (2022)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-AI, DeepSeek-V3 (2024)}.}
-
-\end{frame}
-
-\begin{frame}{MoE at inference: compute versus memory}
-    \setlength{\parskip}{6pt}
-
-    A sparse MoE reduces FLOPs per token, but it does not reduce the size of
-    the model in memory:
-
-    \begin{columns}[T,onlytextwidth]
-        \begin{column}{0.48\textwidth}
-            \begin{tcolorbox}[nndsgreen,courseheight={moe-inf}{0.30\textheight}]\small
-                \textbf{\color{darkgreen}Compute per token}\par
-                Each token runs only $k$ experts, so FLOPs match a much
-                smaller dense model (e.g., $37$B active in DeepSeek-V3 instead
-                of $671$B).
-            \end{tcolorbox}
-        \end{column}
-        \begin{column}{0.48\textwidth}
-            \begin{tcolorbox}[nndsorange,courseheight={moe-inf}{0.30\textheight}]\small
-                \textbf{\color{draworange}Memory footprint}\par
-                We do not know which experts the next token will pick, so
-                \textbf{all $E$ experts} must sit in GPU memory ($671$B in
-                16-bit is $\approx 1.3$\,TB).
-            \end{tcolorbox}
-        \end{column}
-    \end{columns}
-
-    \medskip
-    For a single sequence, decoding only reads the active experts' weights
-    from GPU memory at each step, which is fast. With a large batch,
-    different tokens touch nearly all experts, so memory bandwidth and
-    cross-GPU communication become the bottleneck.
-
-    \SlideSource{\href{https://arxiv.org/abs/2101.03961}{Fedus et al. (2022)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-AI, DeepSeek-V3 (2024)}.}
-
-\end{frame}
-
-\section{Efficient inference}
-
-\subsection{Memory-aware attention}
-
-\begin{frame}{The bottlenecks of inference}
-    \setlength{\parskip}{5pt}
-
-    The two phases of generation stress GPU hardware in very different ways:
-
-    \centering
-    \renewcommand{\arraystretch}{1.2}
-    {\footnotesize
-    \begin{tabular}{@{}p{0.13\textwidth}p{0.31\textwidth}p{0.48\textwidth}@{}}
-        \textbf{Phase} & \textbf{Main operation} & \textbf{Primary bottleneck} \\
-        \hline
-        Prefill & Matrix--matrix products ($T_p$ tokens) & \leavevmode\myalert{Compute-bound}; quadratic attention memory $\vc{A}\sim(T,T)$ \\
-        Decode & Matrix--vector ($1$ token/seq) & \leavevmode\myalert{Memory-bandwidth-bound} (reads weights + KV cache every step); capacity limits batch size \\
-    \end{tabular}}
-    \par\vspace{0.6em}
-    \justifying
-
-    Each technique below targets one of these bottlenecks:
-    {\small
-    \begin{itemize}
-        \setlength{\itemsep}{2pt}
-        \item \myalert{FlashAttention}: avoids materializing $\vc{A}$ in GPU memory.
-        \item \myalert{PagedAttention} (optional): removes KV-cache fragmentation in serving.
-        \item \myalert{Quantization}: shrinks the bytes read for weights and caches.
-        \item \myalert{Speculative decoding}: uses idle compute during decode.
-    \end{itemize}}
-
-    \SlideSource{\href{https://arxiv.org/abs/2211.05102}{Pope et al. (2023)}; \href{https://arxiv.org/abs/2402.16363}{Yuan et al., LLM Inference Unveiled (2024)}.}
-
-\end{frame}
-
-\begin{frame}{GPU memory hierarchy: HBM versus SRAM}
-    \setlength{\parskip}{6pt}
-
-    In the last lecture, we saw that storing $\vc{A}\sim(T,T)$ alone takes
-    $69$\,GB at $T=32{,}768$. Even when it fits, standard attention writes
-    $\vc{S}=\qc{\vc{Q}}\kc{\vc{K}}^{\top}$ to main GPU memory, reads it back
-    for softmax, writes $\vc{A}$, and reads $\vc{A}$ again to multiply by
-    $\vcl{\vc{V}}$.
-
-    \begin{columns}[T,onlytextwidth]
-        \begin{column}{0.48\textwidth}
-            \begin{tcolorbox}[nndsorange,courseheight={mem-hier}{0.27\textheight}]\small
-                \textbf{\color{draworange}HBM (main GPU memory)}\par
-                Large ($40$--$80$\,GB on an A100/H100), relatively slow
-                ($\approx 1.5$--$2$\,TB/s on A100; $3.35$\,TB/s on H100).
-            \end{tcolorbox}
-        \end{column}
-        \begin{column}{0.48\textwidth}
-            \begin{tcolorbox}[nndsgreen,courseheight={mem-hier}{0.27\textheight}]\small
-                \textbf{\color{darkgreen}On-chip SRAM}\par
-                Tiny ($\approx 20$\,MB total on an A100), roughly $10\times$
-                faster ($\approx 19$\,TB/s).
-            \end{tcolorbox}
-        \end{column}
-    \end{columns}
-
-    \medskip
-    Standard attention is slow because of $\mathcal{O}(T^2)$ reads and writes
-    to HBM, not because of FLOPs. If we fuse the computation inside SRAM
-    without ever writing $\vc{A}$ to HBM, we get exact attention in
-    $\mathcal{O}(T)$ memory. The obstacle is normalizing the softmax across
-    all keys.
-
-    \SlideSource{\href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS.}
-
-\end{frame}
-
-\begin{frame}{Online (lazy) softmax}
-    \setlength{\parskip}{4pt}
-    \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
-
-    Safe softmax over $s_1,\ldots,s_T$ subtracts $m=\max_j s_j$ and divides by
-    $\ell=\sum_j e^{s_j-m}$. We can compute it---and the weighted
-    \vcl{values}---in chunks of keys.
-
-    Suppose previous blocks gave running max $m$, denominator $\ell$, and
-    unnormalized output $\tilde{\vc{o}}=\sum_j e^{s_j-m}\vcl{\vc{v}_j}$. When
-    a new block with local max $m_{\text{new}}$ arrives, we set
-    $m'=\max(m,m_{\text{new}})$ and rescale the old accumulators by
-    $\alpha=e^{m-m'}$:
-    \[
-        \ell' = \eqnmarkbox[draworange]{resc}{\alpha}\,\ell
-        + \sum_{j\in\text{block}} e^{s_j-m'} \,,
-        \qquad
-        \tilde{\vc{o}}' = \alpha\,\tilde{\vc{o}}
-        + \sum_{j\in\text{block}} e^{s_j-m'}\vcl{\vc{v}_j} \,.
-    \]
-    \annotate[yshift=-0.45em]{below,left}{resc}{rescale factor $e^{m-m'}\le 1$}
-    \vspace{0.3em}
-
-    After the last block, a single division $\vc{o}=\tilde{\vc{o}}/\ell$ gives
-    the \myalert{exact} attention output, without ever storing all $T$ scores
-    at once.
-
-    \SlideSource{\href{https://arxiv.org/abs/1805.02867}{Milakov and Gimelshein (2018)}; \href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS.}
-
-\end{frame}
-
-\begin{frame}{FlashAttention}
-    \setlength{\parskip}{4pt}
-
-    \myalert{FlashAttention} combines online softmax with tiling so that the
-    attention matrix never leaves on-chip SRAM:
-
-    \centering
-    \input{../../shared/assets/images/transformers/flash_tiling.tex}
-    \par\vspace{-0.2em}
-    \justifying
-
-    We split $\qc{\vc{Q}}$ into row tiles and $\kc{\vc{K}},\vcl{\vc{V}}$ into
-    column tiles, update $(m_i,\ell_i,\vc{O}_i)$ in SRAM, and write only
-    $\vc{O}$ to HBM. Memory drops from $\mathcal{O}(T^2)$ to $\mathcal{O}(T)$
-    and speed improves $2$--$4\times$ at the same FLOPs; the backward pass
-    recomputes blocks from $(m,\ell)$ (\pythoninline{F.scaled_dot_product_attention}).
-
-    \SlideSource{\href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS; \href{https://arxiv.org/abs/2307.08691}{Dao, FlashAttention-2 (2023)}, ICLR.}
-
-\end{frame}
-
-\subsection{Quantization and speculative decoding}
-
-\begin{frame}{Quantization}
-    \setlength{\parskip}{6pt}
-
-    Because decoding is limited by reading weights and caches from HBM,
-    storing numbers in fewer bits cuts both memory usage and latency:
-    \begin{itemize}
-        \setlength{\itemsep}{4pt}
-        \item \myalert{Weight quantization} (e.g., 16-bit $\to$ FP8 or
-              INT4/FP4): a $70$B model shrinks from $\approx 140$\,GB to
-              $\approx 35$\,GB in 4-bit, fitting on one GPU and reading
-              $4\times$ fewer bytes per step.
-        \item \myalert{KV-cache quantization} (e.g., FP8 or INT4): cuts cache
-              memory and bandwidth by another $2$--$4\times$ at long contexts.
-    \end{itemize}
-
-    In \myalert{post-training quantization} (e.g., GPTQ, AWQ), we quantize
-    weights in small blocks with per-block scales; quantizing activations is
-    harder because a few channels carry large outliers (LLM.int8()). Recent
-    frontier models instead train natively in FP8 (DeepSeek-V3) or FP4
-    (Inkling 2, DeepSeek-V4) with fine-grained block scaling.
-
-    \SlideSource{\href{https://arxiv.org/abs/2208.07339}{Dettmers et al., LLM.int8() (2022)}; \href{https://arxiv.org/abs/2210.17323}{Frantar et al., GPTQ (2023)}; \href{https://arxiv.org/abs/2306.00978}{Lin et al., AWQ (2024)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-V3 (2024)}.}
-
-\end{frame}
-
-\begin{frame}{Speculative decoding: draft and verify}
-    \setlength{\parskip}{4pt}
-
-    Because decode is memory-bound, scoring $\gamma+1$ tokens in parallel
-    takes nearly the same time as $1$. \myalert{Speculative decoding} uses
-    this in two steps:
-    {\small
-    \begin{enumerate}
-        \setlength{\itemsep}{1pt}
-        \item A small \textbf{draft} model $q$ proposes $\gamma$ candidate
-              tokens $\hat{z}_1,\ldots,\hat{z}_\gamma$.
-        \item The large \textbf{target} model $p$ scores all $\gamma+1$
-              positions in \textbf{one parallel pass}, accepting the valid
-              prefix plus one corrected or bonus token.
-    \end{enumerate}}
-
-    \centering
-    \input{../../shared/assets/images/transformers/speculative_decoding.tex}
-    \par\vspace{-0.2em}
-    \justifying
-
-    {\small For greedy decoding, we accept $\hat{z}_i$ while it matches
-    $\argmax p$. For sampling, a modified acceptance rule keeps the exact
-    distribution of $p$ (optional section).}
-
-    \SlideSource{\href{https://arxiv.org/abs/2211.17192}{Leviathan et al. (2023)}, ICML; \href{https://arxiv.org/abs/2302.01318}{Chen et al. (2023)}.}
-
-\end{frame}
-
-\section{Beyond the essentials (optional)}
-
-\subsection{More details on the block, caches and inference}
-
-\begin{frame}{Removing the biases}
-    \setlength{\parskip}{6pt}
-
-    The original block has a bias in every linear layer and in every
-    LayerNorm. Most recent language models remove all of them, for a few
-    reasons:
-
-    \begin{itemize}
-        \setlength{\itemsep}{4pt}
-        \item They are a tiny fraction of the model: in GPT-2 (small), biases
-              and LayerNorm parameters are about $0.12$M out of $124$M.
-        \item Some of them have no effect. For example, a bias $\vc{b}$ on the
-              keys adds the same value $\qc{\vc{q}_t^{\top}}\vc{b}$ to all the
-              scores of token $t$, which is ignored by the softmax:
-              \[
-                  \operatorname{softmax}_{t'}\big(\qc{\vc{q}_t^{\top}}(\kc{\vc{k}_{t'}}+\vc{b})\big)
-                  =\operatorname{softmax}_{t'}\big(\qc{\vc{q}_t^{\top}}\kc{\vc{k}_{t'}}\big) \,.
-              \]
-        \item Empirically, training large models is more stable without them.
-    \end{itemize}
-
-    RMSNorm only keeps the gain $\boldsymbol{\gamma}$ which\NNDSorNN{, as discussed in the
-    lecture on deeper models,}{} can be absorbed by the next linear layer: \NNDSorNN{\mbox{$\vc{W}(\boldsymbol{\gamma}\odot\vc{u})=(\vc{W}\operatorname{diag}(\boldsymbol{\gamma}))\vc{u}$}.}{$\vc{W}(\boldsymbol{\gamma}\odot\vc{u})=(\vc{W}\operatorname{diag}(\boldsymbol{\gamma}))\vc{u}$.}
-
-    \SlideSource{\href{https://arxiv.org/abs/2204.02311}{Chowdhery et al., PaLM (2023)}, JMLR.}
-
-\end{frame}
-
-\begin{frame}{Normalizing queries and keys}
-    \setlength{\parskip}{6pt}
-
-    Dividing by $\sqrt{D_k}$ keeps the scores small at initialization, but
-    not necessarily during training: if queries and keys grow, a single large
-    score can saturate the softmax.
-
-    \myalert{Q/K normalized} variants add a normalization over the keys and
-    queries before computing the scores. In the simplest version:
-    \[
-        s_{t,t'}=\eqnmarkbox[drawblue]{gain}{g}\;
-        \frac{\qc{\vc{q}_t^{\top}}\kc{\vc{k}_{t'}}}{\lVert\qc{\vc{q}_t}\rVert\,\lVert\kc{\vc{k}_{t'}}\rVert} \,.
-    \]
-    \annotate[yshift=-0.6em]{below,left}{gain}{trainable scale, replaces $1/\sqrt{D_k}$}
-    \vspace{0.4em}
-
-    The score is now a cosine similarity, bounded in $[-g,g]$. Recent models
-    (e.g., ViT-22B, Gemma~3, Qwen3) keep the fixed scaling and apply a
-    LayerNorm or RMSNorm (with its own gain) to queries and keys, before RoPE
-    (rotations do not change the norm).
-
-    \SlideSource{\href{https://arxiv.org/abs/2010.04245}{Henry et al. (2020)}; \href{https://arxiv.org/abs/2302.05442}{Dehghani et al., ViT-22B (2023)}; \href{https://arxiv.org/abs/2503.19786}{Gemma 3 (2025)}; \href{https://arxiv.org/abs/2505.09388}{Qwen3 (2025)}.}
-
-\end{frame}
-
-\begin{frame}{Parallel blocks}
-    \setlength{\parskip}{5pt}
-
-    \myalert{Parallel} variants perform the MHA and MLP operations in
-    parallel, on the same normalized input:
-    $\vc{H}=\vc{X}+\operatorname{MHA}(\operatorname{Norm}(\vc{X}))+\operatorname{MLP}(\operatorname{Norm}(\vc{X}))$.
-
-    \vspace{0.2em}
-    \centering
-    \begin{tikzpicture}[x=1.17cm, y=1cm,
-            pb/.style={tfblk, minimum width=1.5cm, minimum height=0.6cm},
-            pn/.style={tfnorm, minimum width=1.5cm, minimum height=0.6cm},
-            skip/.style={tfarr, drawgray!70},
-        ]
-        \node[font=\small] (x) at (0,0) {$\vc{X}$};
-        \node[pn] (n) at (2.0,0) {Norm};
-        \node[pb] (a) at (4.6,0) {MHA};
-        \node[pb] (f) at (4.6,-1.0) {MLP};
-        \node[tfsum] (m) at (6.9,0) {$+$};
-        \node[font=\small] (y) at (8.3,0) {$\vc{H}$};
-        \draw[tfarr] (x) -- (n);
-        \draw[tfarr] (n) -- (a);
-        \draw[tfarr] (a) -- (m);
-        \draw[tfarr] (3.3,0) |- (f.west);
-        \draw[tfarr] (f.east) -| (m.south);
-        \draw[tfarr] (m) -- (y);
-        \draw[skip] (0.7,0) -- (0.7,0.65) -| (m);
-        \fill[drawgray] (0.7,0) circle (1.3pt); \fill[drawgray] (3.3,0) circle (1.3pt);
-    \end{tikzpicture}
-    \par\vspace{0.3em}
-    \justifying
-
-    In this way, the initial and final projections of the MLP and MHA layers
-    can be fused, each in a single matrix product.
-
-    PaLM reports about $15\%$ faster training, with no loss in quality for
-    its larger models. However, most open language models (e.g., Llama, Qwen,
-    Gemma) still use the sequential block.
-
-    \SlideSource{\href{https://arxiv.org/abs/2302.05442}{Dehghani et al., ViT-22B (2023)}, ICML; \href{https://arxiv.org/abs/2204.02311}{Chowdhery et al., PaLM (2023)}, JMLR.}
-
-\end{frame}
-
-\input{../../shared/slides/relative-positions-more.tex}
-
-\begin{frame}{Multi-head latent attention (MLA)}
+\begin{frame}{Multi-head latent attention (MLA) (optional)}
     \setlength{\parskip}{4pt}
     \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
 
@@ -790,7 +826,27 @@
 
 \end{frame}
 
-\begin{frame}{Reach through depth}
+\begin{frame}{Sliding-window attention}
+    \setlength{\parskip}{6pt}
+
+    The previous variants reduce the size of each cached token. We can also
+    reduce the number of cached tokens: in \myalert{sliding-window attention},
+    each token only attends to the $w$ most recent tokens (itself included).
+
+    \centering
+    \input{../../shared/assets/images/transformers/sliding_window_masks.tex}
+    \par\vspace{-0.8em}
+    \justifying
+
+    We only change the mask. The cost of a layer goes from
+    $\mathcal{O}(T^2)$ to $\mathcal{O}(Tw)$, and when decoding we keep only
+    the last $w$ \kc{keys} and \vcl{values} (a cache of fixed size).
+
+    \SlideSource{\href{https://arxiv.org/abs/2004.05150}{Beltagy et al., Longformer (2020)}; \href{https://arxiv.org/abs/2310.06825}{Jiang et al., Mistral 7B (2023)}.}
+
+\end{frame}
+
+\begin{frame}{Reach through depth (optional)}
     \setlength{\parskip}{6pt}
 
     Tokens outside the window can still influence the output through the
@@ -810,7 +866,32 @@
 
 \end{frame}
 
-\begin{frame}{Attention sinks in long contexts}
+\begin{frame}{Interleaving local and global layers}
+    \setlength{\parskip}{6pt}
+
+    \centering
+    \vspace{0.2em}
+    \input{../../shared/assets/images/transformers/local_global.tex}
+    \par\vspace{-0.4em}
+    \justifying
+
+    Recent models alternate sliding-window (local) layers with full-attention
+    (global) layers, e.g., five local layers ($w=1024$) for each global one in
+    Gemma~3, or one every other layer ($w=128$) in gpt-oss. The local layers
+    handle nearby tokens, while the global layers retrieve from the entire
+    context.
+
+    Only the global layers have a cache that grows with $T$. For example,
+    Inkling 2 Small has 40 local and 8 global layers, with $8$ key/value heads
+    of size $128$: $2\cdot 8\cdot 8\cdot 128\cdot 2$ bytes $\approx 33$\,KB
+    per token, or about $33$\,GB for a context of $10^6$ tokens. With 48
+    global layers, this would be six times more.
+
+    \SlideSource{\href{https://arxiv.org/abs/2503.19786}{Gemma 3 (2025)}; \href{https://arxiv.org/abs/2508.10925}{OpenAI, gpt-oss model card (2025)}; \href{https://huggingface.co/thinkingmachines/Inkling-2-Small}{Thinking Machines, Inkling 2 Small (2026)}.}
+
+\end{frame}
+
+\begin{frame}{Attention sinks in long contexts (optional)}
     \setlength{\parskip}{6pt}
 
     In the last lecture, we saw that heads put their unused weight on an
@@ -834,115 +915,32 @@
 
 \end{frame}
 
-\begin{frame}{Fine-grained and shared experts}
-    \setlength{\parskip}{4pt}
-    \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{4pt}
+\begin{frame}{Normalizing queries and keys (optional)}
+    \setlength{\parskip}{6pt}
 
-    Recent models split coarse experts into many smaller ones and keep one or
-    more \myalert{shared experts} that run on every token:
+    Dividing by $\sqrt{D_k}$ keeps the scores small at initialization, but
+    not necessarily during training: if queries and keys grow, a single large
+    score can saturate the softmax.
+
+    \myalert{Q/K normalized} variants add a normalization over the keys and
+    queries before computing the scores. In the simplest version:
     \[
-        \operatorname{MoE}(\vc{x}_t)
-        = f_{\text{shared}}(\vc{x}_t)
-        + \sum_{e\in\mathcal{S}_t} a_{t,e}\,f_e(\vc{x}_t) \,.
+        s_{t,t'}=\eqnmarkbox[drawblue]{gain}{g}\;
+        \frac{\qc{\vc{q}_t^{\top}}\kc{\vc{k}_{t'}}}{\lVert\qc{\vc{q}_t}\rVert\,\lVert\kc{\vc{k}_{t'}}\rVert} \,.
     \]
+    \annotate[yshift=-0.6em]{below,left}{gain}{trainable scale, replaces $1/\sqrt{D_k}$}
+    \vspace{0.4em}
 
-    \centering
-    \input{../../shared/assets/images/transformers/moe_fine_grained.tex}
-    \par\vspace{-0.4em}
-    \justifying
+    The score is now a cosine similarity, bounded in $[-g,g]$. Recent models
+    (e.g., ViT-22B, Gemma~3, Qwen3) keep the fixed scaling and apply a
+    LayerNorm or RMSNorm (with its own gain) to queries and keys, before RoPE
+    (rotations do not change the norm).
 
-    Finer experts increase the combinations $\binom{E}{k}$ at the same active
-    FLOPs, while the shared expert holds common features (e.g., DeepSeek-V3:
-    $256$ routed with $k=8$ plus $1$ shared; $671$B total, $37$B active).
-
-    \SlideSource{\href{https://arxiv.org/abs/2401.06066}{Dai et al., DeepSeekMoE (2024)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-V3 (2024)}; \href{https://arxiv.org/abs/2505.09388}{Qwen3 (2025)}.}
+    \SlideSource{\href{https://arxiv.org/abs/2010.04245}{Henry et al. (2020)}; \href{https://arxiv.org/abs/2302.05442}{Dehghani et al., ViT-22B (2023)}; \href{https://arxiv.org/abs/2503.19786}{Gemma 3 (2025)}; \href{https://arxiv.org/abs/2505.09388}{Qwen3 (2025)}.}
 
 \end{frame}
 
-\begin{frame}{Managing the KV cache: PagedAttention}
-    \setlength{\parskip}{4pt}
-
-    In serving, answer lengths are unknown; pre-allocating a contiguous buffer
-    up to $T_{\max}$ for every request wastes most of GPU memory:
-
-    \centering
-    \input{../../shared/assets/images/transformers/paged_attention.tex}
-    \par\vspace{-0.3em}
-    \justifying
-
-    \myalert{PagedAttention} (vLLM) borrows virtual memory paging: each KV
-    cache is split into fixed-size blocks (e.g., $16$ tokens) allocated on
-    demand in non-contiguous physical memory via a block table. This removes
-    fragmentation and lets requests with a common system prompt share KV
-    blocks.
-
-    \SlideSource{\href{https://arxiv.org/abs/2309.06180}{Kwon et al., vLLM / PagedAttention (2023)}, SOSP.}
-
-\end{frame}
-
-\begin{frame}{Speculative decoding: keeping the target distribution}
-    \small\setlength{\parskip}{4pt}
-    \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
-
-    At a drafted position, let $q(x)$ be the draft distribution and $p(x)$ the
-    target distribution. Given a candidate $x\sim q$:
-    \begin{itemize}
-        \setlength{\itemsep}{2pt}
-        \item We \myalert{accept} $x$ with probability
-              $\min\!\big(1,\,p(x)/q(x)\big)$ (always if $p(x)\ge q(x)$).
-        \item If \myalert{rejected}, we discard all later draft tokens and
-              resample from the residual distribution
-              $p'(x)=\max(0,\,p(x)-q(x))\big/\sum_{x'}\max(0,\,p(x')-q(x'))$.
-    \end{itemize}
-
-    The total probability of emitting token $x$ is then \emph{identically} $p(x)$:
-    \[\begin{aligned}
-        P(x) &= \underbrace{q(x)\min\!\Big(1,\frac{p(x)}{q(x)}\Big)}_{\text{accepted directly}}
-        + \underbrace{\Big(1-\sum_{x'}\min(q(x'),p(x'))\Big)\,p'(x)}_{\text{rejected, then resampled}} \\
-        &= \min(q(x),p(x)) + \max(0,\,p(x)-q(x)) = p(x) \,,
-    \end{aligned}\]
-    since $1-\sum_{x'}\min(q,p)=\sum_{x'}\max(0,p-q)$. We get $2$--$3\times$
-    faster generation with \myalert{zero change} in the model's distribution.
-
-    \SlideSource{\href{https://arxiv.org/abs/2211.17192}{Leviathan et al. (2023)}, ICML; \href{https://arxiv.org/abs/2302.01318}{Chen et al. (2023)}.}
-
-\end{frame}
-
-\begin{frame}{Multi-token prediction (MTP) as a drafter}
-    \setlength{\parskip}{5pt}
-
-    Maintaining a separate draft model is inconvenient: it must share the same
-    tokenizer, stay aligned with the target model, and keep its own KV cache.
-
-    \myalert{Multi-token prediction} (MTP) adds lightweight extra heads (e.g.,
-    one small block per offset) to predict $z_{t+2}, z_{t+3}, \ldots$ from the
-    main hidden state:
-
-    \begin{columns}[T,onlytextwidth]
-        \begin{column}{0.48\textwidth}
-            \begin{tcolorbox}[nndsblue,courseheight={mtp-role}{0.25\textheight},boxsep=1mm,top=1.5mm,bottom=1.5mm]\small
-                \textbf{\color{darkcerulean}During training}\par
-                Predicting several future tokens at every position gives
-                denser supervision and improves downstream quality.
-            \end{tcolorbox}
-        \end{column}
-        \begin{column}{0.48\textwidth}
-            \begin{tcolorbox}[nndsgreen,courseheight={mtp-role}{0.25\textheight},boxsep=1mm,top=1.5mm,bottom=1.5mm]\small
-                \textbf{\color{darkgreen}During inference}\par
-                The MTP heads act as a \textbf{built-in drafter} for
-                speculative decoding, reusing the main hidden states at low
-                cost.
-            \end{tcolorbox}
-        \end{column}
-    \end{columns}
-
-    \smallskip
-    Because it helps both training and inference, MTP is now standard in
-    recent open models (e.g., DeepSeek-V3/V4, Qwen3.8, Inkling 2).
-
-    \SlideSource{\href{https://arxiv.org/abs/2404.19737}{Gloeckle et al. (2024)}, ICML; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-AI, DeepSeek-V3 (2024)}.}
-
-\end{frame}
+\section{Beyond the standard block (optional)}
 
 \subsection{A tour of recent open models}
 
@@ -1013,7 +1011,7 @@
               multi-step speculative drafter in the checkpoint.
     \end{itemize}
 
-    \textbf{DeepSeek-V4.1-Flash} ($552$B, $8$B--$16$B active) adds a
+    \textbf{DeepSeek-V4.1-Flash} ($552$B, $8$B-$16$B active) adds a
     \emph{causal encoder-decoder} ($20+20$ layers sharing KV and sparse
     indices), an FP4 KV cache ($890$\,B/token), and \textbf{Engram} ($196$B
     n-gram memory).
@@ -1061,10 +1059,9 @@
 
     \smallskip
     Even with GQA, sliding windows and FlashAttention, global attention still
-    keeps a cache that grows with $T$. \NNDSorNN{In the next lecture, we study
-    \myalert{recurrent models}---from classical RNNs to modern linear
-    attention and state-space layers---that compress the history into a
-    fixed-size state.}{A \myalert{recurrent model}, instead, compresses the
-    history into a fixed-size state.}
+    keeps a cache that grows with $T$. In the next lecture, we study
+    \myalert{recurrent models}, from classical RNNs to modern linear attention
+    and state-space layers, which compress the history into a fixed-size
+    state.
 
 \end{frame}

@@ -1657,7 +1657,7 @@
     \end{columns}
 
     \medskip
-    Both are \myalert{self-supervised} (the targets come from the text itself). In 2018-2019, these pre-trained models was then fine-tuned separately on each task.
+    Both are \myalert{self-supervised} (the targets come from the text itself). In 2018-2019, these pre-trained models were then fine-tuned separately on each task.
 
     \SlideSource{Radford et al. (2018), \textit{Improving language understanding by generative pre-training}; Devlin et al. (2019), \textit{BERT}, NAACL; Qiu et al. (2020), \textit{Pre-trained models for natural language processing: A survey}.}
 
@@ -1680,10 +1680,56 @@
     \myalert{Post-training} turns a pre-trained model into an assistant:
     fine-tuning on instructions and reinforcement learning
     from human preferences (InstructGPT and ChatGPT, 2022), then reinforcement
-    learning on verifiable tasks for reasoning models (2024--2025). See the
+    learning on verifiable tasks for reasoning models (2024-2025). See the
     \href{https://www.sscardapane.it/assets/alice/Alice_volume_2_rl.pdf}{\textit{post-training} notes (PDF)}.
 
     \SlideSource{Brown et al. (2020), \textit{Language models are few-shot learners}, NeurIPS; Ouyang et al. (2022), \textit{InstructGPT}, NeurIPS; DeepSeek-AI (2025), \textit{DeepSeek-R1}, Nature.}
+
+\end{frame}
+
+\begin{frame}{Prompt and answer in a single decoder}
+    \setlength{\parskip}{5pt}
+
+    Today, language models and assistants are a single decoder: the prompt
+    and the answer are concatenated in one sequence (with special tokens for
+    each turn), and only the answer is generated:
+
+    \centering
+    \begin{tikzpicture}[x=0.31cm, y=0.31cm,
+            cell/.style={draw=drawgray!70, line width=0.4pt},
+            mlab/.style={font=\scriptsize},
+            tlab/.style={font=\tiny, text=black!70},
+        ]
+        \foreach \ox/\pre/\name in {0/0/{Causal mask (GPT, Llama)}, 17/1/{Prefix mask (T5, PaliGemma)}} {
+            \foreach \r in {0,...,5} \foreach \c in {0,...,5} {
+                \pgfmathtruncatemacro{\ok}{(\c<=\r) || (\pre==1 && \r<3 && \c<3)}
+                \pgfmathtruncatemacro{\ans}{\r>2}
+                \ifnum\ok=1
+                    \ifnum\ans=1
+                        \draw[cell, fill=drawgreen_l] ({\ox+\c},-\r) rectangle ++(1,-1);
+                    \else
+                        \draw[cell, fill=drawblue_l] ({\ox+\c},-\r) rectangle ++(1,-1);
+                    \fi
+                \else
+                    \draw[cell, fill=drawred!12] ({\ox+\c},-\r) rectangle ++(1,-1);
+                \fi
+            }
+            \draw[drawgray, line width=0.9pt] ({\ox+3},0) -- ({\ox+3},-6);
+            \draw[drawgray, line width=0.9pt] (\ox,-3) -- ({\ox+6},-3);
+            \node[tlab, anchor=east] at (\ox-0.1,-1.5) {prompt};
+            \node[tlab, anchor=east] at (\ox-0.1,-4.5) {answer};
+            \node[mlab] at ({\ox+3},-7) {\name};
+        }
+    \end{tikzpicture}
+    \par\vspace{0.2em}
+    \justifying
+
+    The prompt is processed in a single parallel pass, and the answer one
+    token at a time (next lecture). Most models keep the causal mask on the
+    prompt; a \myalert{prefix mask} lets the prompt tokens attend to each
+    other. In post-training, the loss is computed only on the answer.
+
+    \SlideSource{Raffel et al. (2020), \textit{Exploring the limits of transfer learning with a unified text-to-text transformer}, JMLR; Beyer et al. (2024), \textit{PaliGemma}, arXiv.}
 
 \end{frame}
 

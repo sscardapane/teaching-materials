@@ -1,4 +1,4 @@
-% FlashAttention tiling between slow HBM and fast on-chip SRAM.
+% Attention computed block by block in on-chip SRAM (the idea behind FlashAttention).
 \begin{tikzpicture}[x=0.95cm, y=0.84cm,
         mem/.style={rounded corners=3pt, line width=0.7pt},
         mat/.style={draw=drawgray!70, fill=white, line width=0.45pt},
@@ -12,7 +12,7 @@
     % HBM box
     \draw[mem, draw=draworange, fill=draworange_l!30] (0,0) rectangle (4.5,3.35);
     \node[ttl, anchor=west] at (0.2,3.05) {HBM (large, slow)};
-    \node[lbl, anchor=west, text=black!60] at (0.2,2.67) {40--80\,GB, $\approx 2$--$3$\,TB/s};
+    \node[lbl, anchor=west, text=black!60] at (0.2,2.67) {tens of GB, $\approx 2$\,TB/s};
 
     % Q, K, V, O strips in HBM
     \foreach \x/\lab/\yhi/\sty in {0.4/$\qc{\vc{Q}}$/1.48/qblk, 1.4/$\kc{\vc{K}}$/1.02/kblk, 2.4/$\vcl{\vc{V}}$/1.02/vblk, 3.4/$\vc{O}$/1.48/oblk} {
@@ -31,9 +31,9 @@
     % Tile computation inside SRAM
     \node[qblk, minimum width=0.72cm, minimum height=0.48cm, font=\scriptsize] (qi) at (6.85,1.82) {$\qc{\vc{Q}_i}$};
     \node[kblk, minimum width=0.72cm, minimum height=0.48cm, font=\scriptsize] (kj) at (6.85,1.02) {$\kc{\vc{K}_j}$};
-    \node[tfblk, minimum width=1.65cm, minimum height=0.68cm, align=center, font=\scriptsize] (sm) at (8.75,1.52) {block scores\\online softmax};
+    \node[tfblk, minimum width=1.65cm, minimum height=0.68cm, align=center, font=\scriptsize] (sm) at (8.75,1.52) {block scores\\and softmax};
     \node[vblk, minimum width=0.72cm, minimum height=0.48cm, font=\scriptsize] (vj) at (8.75,0.62) {$\vcl{\vc{V}_j}$};
-    \node[oblk, minimum width=1.35cm, minimum height=0.72cm, align=center, font=\scriptsize] (oi) at (11.15,1.15) {update\\$\vc{O}_i, m_i, \ell_i$};
+    \node[oblk, minimum width=1.35cm, minimum height=0.72cm, align=center, font=\scriptsize] (oi) at (11.15,1.15) {update\\$\vc{O}_i$};
 
     \draw[tfarr] (qi.east) -- (sm.west |- qi.east);
     \draw[tfarr] (kj.east) -- (sm.west |- kj.east);
@@ -42,7 +42,7 @@
 
     % Transfer arrows between HBM and SRAM
     \draw[tfarr, line width=0.8pt] (4.5,2.15) -- (6.15,2.15)
-        node[midway, above=2pt, lbl] {load tiles};
+        node[midway, above=2pt, lbl] {load blocks};
     \draw[tfarr, line width=0.8pt] (6.15,1.15) -- (4.5,1.15)
         node[midway, below=2pt, lbl] {write $\vc{O}_i$};
 \end{tikzpicture}

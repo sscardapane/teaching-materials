@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-02 (afternoon)
+
+> [!note] Written by Claude (2026-12-02)
+
+- Transformers deck (NN and NNDS): new slide *Prompt and answer in a single
+  decoder* after the few-shot slide (causal and prefix masks side by side;
+  prefill in the next lecture; loss on the answer in post-training). Fixed
+  "models was" in Simone's 46f16bd edit.
+- Modern transformers (NN and NNDS) reorganized at Simone's request into four
+  sections: *Modern MLP blocks* (SwiGLU, MoE), *Modern positional embeddings*
+  (RoPE, ALiBi, NoPE; block code), *Efficient inference* and *Modern attention
+  layers* (GQA, local attention). Attention comes after the KV cache because
+  every slide there argues from the cache size. The former optional section is
+  dissolved: each slide sits in its topic with "(optional)" in the title; RoPE
+  and ALiBi are main slides. The bottleneck table moved to *Prefill and
+  decode*; *The bottlenecks of inference* now introduces the KV cache. The
+  FlashAttention slide is replaced by *Attention block by block* (figure
+  `blockwise_attention.tex`, formerly `flash_tiling.tex`) and a hardware-free
+  *Online softmax* with a block schema. All double dashes removed; the closing
+  slide announces recurrent models as the next lecture in both courses.
+  `relative-positions-more.tex` merged back into `relative-positions.tex`.
+- Exported all four Transformer PDFs.
+
 ## 2026-12-02
 
 > [!note] Written by Claude (2026-12-02)
