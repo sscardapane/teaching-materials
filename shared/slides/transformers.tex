@@ -1635,15 +1635,14 @@
 \begin{frame}{Transformers for text}
     \setlength{\parskip}{6pt}
 
-    The first pre-trained transformers (2018) were text models. They differ
-    mostly in the mask and in the objective:
+    The first pre-trained transformers after the original paper (2018) were mostly text models.
 
     \begin{columns}[T,onlytextwidth]
         \begin{column}{0.49\textwidth}
             \begin{tcolorbox}[nndsblue,courseheight={tf-text}{0.3\textheight}]
                 \textbf{\color{darkcerulean}GPT-like (decoders)}\par
                 \RaggedRight
-                Causal mask, next-token prediction: the model of this lecture.
+                Causal mask, next-token prediction.
                 Generates one token at a time.
             \end{tcolorbox}
         \end{column}
@@ -1658,10 +1657,7 @@
     \end{columns}
 
     \medskip
-    Both are \myalert{self-supervised} (the targets come from the text itself)
-    and give \myalert{contextual} embeddings: ``bank'' differs in ``river
-    bank'' and ``bank account''. In 2018--2019, the pre-trained model was then
-    fine-tuned separately on each task.
+    Both are \myalert{self-supervised} (the targets come from the text itself). In 2018-2019, these pre-trained models was then fine-tuned separately on each task.
 
     \SlideSource{Radford et al. (2018), \textit{Improving language understanding by generative pre-training}; Devlin et al. (2019), \textit{BERT}, NAACL; Qiu et al. (2020), \textit{Pre-trained models for natural language processing: A survey}.}
 
@@ -1685,7 +1681,7 @@
     fine-tuning on instructions and reinforcement learning
     from human preferences (InstructGPT and ChatGPT, 2022), then reinforcement
     learning on verifiable tasks for reasoning models (2024--2025). See the
-    \href{https://www.sscardapane.it/assets/alice/Alice_volume_2_rl.pdf}{\textit{post-training} notes (PDF)}\NNDSorNN{ and a later lecture}{}.
+    \href{https://www.sscardapane.it/assets/alice/Alice_volume_2_rl.pdf}{\textit{post-training} notes (PDF)}.
 
     \SlideSource{Brown et al. (2020), \textit{Language models are few-shot learners}, NeurIPS; Ouyang et al. (2022), \textit{InstructGPT}, NeurIPS; DeepSeek-AI (2025), \textit{DeepSeek-R1}, Nature.}
 

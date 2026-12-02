@@ -374,10 +374,9 @@
     \setlength{\parskip}{4pt}
     \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
 
-    Recall the \myalert{sparse mixture of experts} (MoE) from the MLP lecture.
-    Inside a transformer block, we replace the SwiGLU MLP with $E$ parallel
+    Inside a transformer block, we can replace the SwiGLU MLP with $E$ parallel
     SwiGLU experts $f_1,\ldots,f_E$ and a linear router
-    $\vc{r}_t=\vc{W}_r\vc{x}_t$:
+    $\vc{r}_t=\vc{W}_r\vc{x}_t$. \vspace{1em}
 
     \begin{columns}[c,onlytextwidth]
         \begin{column}{0.56\textwidth}
