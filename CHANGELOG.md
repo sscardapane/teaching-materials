@@ -4,15 +4,18 @@
 
 > [!note] Written by Claude (2026-12-02)
 
-- New shared lab PT06 *Vision transformers*: a PyTorch port of Alessio
-  Devoto's NNDS 2024 JAX lab, aligned with the 2026 transformer lecture. Core
-  activities: `patchify`, multi-head self-attention, the pre-normalized block
-  and the ViT, each checked against the PyTorch layer with the same weights;
-  training on CIFAR-10 and the test set are given. Optional sections: attention
-  maps of the class token, mean attention distance, patch size and cost, CNN
-  versus ViT on small training sets. Solutions are generated but not
-  published until the lab has taken place (`RELEASED`).
-  `verify_regressions.py` has wrong implementations for every PT06 check.
+- New shared lab PT06 *Vision transformers*, rebuilt from the NNDS 2024 lab
+  *Building a Vision Transformer* on the plan agreed with Simone (replaces the
+  first version, which was based on Alessio Devoto's JAX blog post). Core, in
+  the 2024 order on CIFAR-10: data augmentation, `patchify` with einops,
+  `ImageTokenizer` (class token, positional embeddings), single-head attention
+  with its attention matrix, multi-head attention with einops and einsum, the
+  pre-normalized block, the ViT; each checked against PyTorch. Optional A:
+  attention maps of the class token. Optional B: CNN, ViT and a frozen
+  pre-trained ResNet-18 (linear layer on its features) on 2,000 and 10,000
+  images. Solutions are generated but not published until the lab has taken
+  place (`RELEASED`). `verify_regressions.py` has wrong implementations for
+  every PT06 check; `requirements.txt` adds einops.
 
 ## 2026-12-02 (evening, slides)
 

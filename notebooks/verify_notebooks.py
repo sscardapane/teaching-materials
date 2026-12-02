@@ -44,7 +44,8 @@ QUICK_RUNS = {
     "PT04_Convolutional_neural_networks": {"EPOCHS = 4": "EPOCHS = 1"},
     "PT05_Training_deeper_networks": {"DEPTHS, SUBSET = [2, 8, 16], 10_000": "DEPTHS, SUBSET = [2], 2_000",
                                       "REGULARIZATION_EPOCHS = 6": "REGULARIZATION_EPOCHS = 1"},
-    "PT06_Vision_transformers": {"EPOCHS = 5": "EPOCHS = 1", "UPDATES = 400": "UPDATES = 20"},
+    "PT06_Vision_transformers": {"EPOCHS = 5": "EPOCHS = 1", "UPDATES = 400": "UPDATES = 20",
+                                 "SIZES = [2_000, 10_000]": "SIZES = [500, 1_000]"},
 }
 
 
