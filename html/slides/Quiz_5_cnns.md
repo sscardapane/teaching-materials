@@ -434,7 +434,7 @@ const solution = [
 ].join('\n')
 </script>
 
-<BeamerFrame title="13 · A 1D convolution  ★★">
+<BeamerFrame title="13 · A 1D convolution  ★★★">
 
 Complete the 1D convolutional layer $\mathbf{Y}_{t,:}=\mathbf{W}^\top\operatorname{vect}(\mathbf{P}_k(t))+\mathbf{b}$ with NumPy.
 

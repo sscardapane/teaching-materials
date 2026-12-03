@@ -13,6 +13,7 @@
   row-aligned, with lines from the selected query to the tokens it attends to,
   the loss beside each token, two heads (induction 5.5, previous token 4.11)
   instead of five, and a sentence explaining the current selection.
+- Quiz 5 (CNNs): the 1D convolution code question is marked ★★★.
 - New self-evaluation quiz `Quiz_5_cnns` (13 questions: nine multiple choice,
   three numeric, one code) for the CNN lecture.
 
