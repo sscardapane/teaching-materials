@@ -1,45 +1,47 @@
-<!-- Written by Claude (2026-10-28): induction heads in GPT-2 (small), for the
-     Transformer demos. Fifteen random tokens repeated twice: the loss drops on
-     the second copy, and the induction heads attend to the token right after
-     the previous occurrence of the current token. Data from
-     scripts/make_gpt2_attention.py (html/data/gpt2_attention.json). -->
+<!-- Written by Claude (2026-10-28), redesigned 2026-12-03: induction heads in GPT-2
+     (small), for the Transformer demos. Fifteen random tokens repeated twice, shown
+     as two aligned columns so that "the token after the previous occurrence" sits one
+     row below the query in the first column. Lines show where the selected head
+     attends from the selected query; the loss of each token is printed beside it.
+     Data from scripts/make_gpt2_attention.py (html/data/gpt2_attention.json). -->
 <template>
   <div class="ih" v-if="rep">
-    <div class="ih-left">
+    <svg :width="W" :height="y0 + (L + 1) * rh + 4" role="img" aria-label="Attention of one head on the repeated sequence">
+      <text :x="ax + bw / 2" :y="y0 - 8" text-anchor="middle" class="hd">first copy</text>
+      <text :x="bx + bw / 2" :y="y0 - 8" text-anchor="middle" class="hd">second copy</text>
+      <text :x="ax - 6" :y="y0 - 8" text-anchor="end" class="hd">loss</text>
+      <text :x="bx + bw + 6" :y="y0 - 8" text-anchor="start" class="hd">loss</text>
+
+      <path v-for="e in edges" :key="'e' + e.j" :d="e.d" fill="none" stroke="#08457d"
+        :stroke-width="1 + 5 * e.w" :stroke-opacity="0.25 + 0.75 * e.w" />
+
+      <g v-for="j in T" :key="j - 1" class="tok" @click="pick(j - 1)">
+        <rect :x="pos(j - 1).x" :y="pos(j - 1).y" :width="bw" :height="rh - 3" rx="2"
+          :fill="j - 1 <= q ? shade(w(q, j - 1)) : '#fff'"
+          :stroke="j - 1 === q ? '#8c0000' : (j - 1 === prevOcc ? '#d79b00' : '#c9d1d3')"
+          :stroke-width="j - 1 === q || j - 1 === prevOcc ? 2 : 0.6"
+          :stroke-dasharray="j - 1 === prevOcc ? '3 2' : ''" />
+        <text :x="pos(j - 1).x + bw / 2" :y="pos(j - 1).y + rh / 2 + 2" text-anchor="middle" class="tk"
+          :fill="j - 1 <= q && w(q, j - 1) > 50 ? '#fff' : '#222'">{{ vis(rep.tokens[j - 1]) }}</text>
+        <text v-if="j > 1" :x="j - 1 <= L ? ax - 6 : bx + bw + 6" :y="pos(j - 1).y + rh / 2 + 2"
+          :text-anchor="j - 1 <= L ? 'end' : 'start'" class="ls"
+          :class="{ hi: j - 2 === q }">{{ rep.loss[j - 2].toFixed(1) }}</text>
+      </g>
+    </svg>
+
+    <div class="ih-side">
       <div class="ih-heads">
-        <button v-for="p in presets" :key="p.l + '.' + p.h" :class="{ on: sel[0] === p.l && sel[1] === p.h }"
-          @click="sel = [p.l, p.h]">layer {{ p.l }}, head {{ p.h }} <span class="muted">{{ p.name }}</span></button>
+        <button v-for="p in presets" :key="p.id" :class="{ on: head === p.id }" @click="head = p.id">
+          {{ p.name }} <span class="muted">(layer {{ p.l }}, head {{ p.h }})</span></button>
       </div>
-      <svg :width="x0 + T * c + 4" :height="y0 + T * c + 4" role="img" aria-label="Attention on the repeated sequence">
-        <text :x="x0 + (L / 2 + 1) * c" :y="y0 - 6" text-anchor="middle" class="ax">first copy</text>
-        <text :x="x0 + (1.5 * L + 1) * c" :y="y0 - 6" text-anchor="middle" class="ax">second copy</text>
-        <text :x="x0 - 6" :y="y0 + (L / 2 + 1) * c" text-anchor="end" class="ax">first</text>
-        <text :x="x0 - 6" :y="y0 + (1.5 * L + 1) * c" text-anchor="end" class="ax">second</text>
-        <g v-for="i in T" :key="i" @mouseenter="hover = i - 1">
-          <rect v-for="j in i" :key="j" :x="x0 + (j - 1) * c" :y="y0 + (i - 1) * c" :width="c" :height="c"
-            :fill="shade(w(i - 1, j - 1))" />
-        </g>
-        <line :x1="x0 + (L + 1) * c" :y1="y0" :x2="x0 + (L + 1) * c" :y2="y0 + T * c" stroke="#d79b00" stroke-dasharray="3 3" />
-        <line :x1="x0" :y1="y0 + (L + 1) * c" :x2="x0 + T * c" :y2="y0 + (L + 1) * c" stroke="#d79b00" stroke-dasharray="3 3" />
-        <rect v-if="hover >= 0" :x="x0" :y="y0 + hover * c" :width="(hover + 1) * c" :height="c" fill="none" stroke="#8c0000" stroke-width="1.5" />
-      </svg>
-    </div>
-
-    <div class="ih-right">
-      <div class="ih-seq">
-        <span v-for="(t, j) in rep.tokens" :key="j" class="wt" :class="{ q: j === hover, half: j === L + 1 }"
-          :style="{ background: j <= hover ? shade(w(hover, j)) : 'transparent', color: j <= hover && w(hover, j) > 50 ? '#fff' : '#222' }">{{ vis(t) }}</span>
+      <div class="ih-step">
+        <button @click="pick(q - 1)" :disabled="q <= 1">◀</button>
+        <span>query: <b class="mono">{{ vis(rep.tokens[q]) }}</b></span>
+        <button @click="pick(q + 1)" :disabled="q >= T - 2">▶</button>
+        <span class="muted">or click a token</span>
       </div>
-      <div class="muted">Hover a row of the matrix to change the query (outlined).</div>
-
-      <svg :width="BW" :height="BH" role="img" aria-label="Loss per position">
-        <rect v-for="(v, i) in rep.loss" :key="i" :x="bx(i)" :y="by(v)" :width="bw - 2" :height="BH - 22 - by(v)"
-          :style="{ fill: i < L ? '#9ba8aa' : '#08457d' }" />
-        <line x1="0" :y1="BH - 22" :x2="BW" :y2="BH - 22" stroke="#9ba8aa" />
-        <text :x="bx(L / 2)" :y="BH - 6" text-anchor="middle" class="ax">first copy: loss {{ mean(0, L).toFixed(1) }}</text>
-        <text :x="bx(1.5 * L)" :y="BH - 6" text-anchor="middle" class="ax">second copy: loss {{ mean(L, 2 * L).toFixed(1) }}</text>
-      </svg>
-      <div class="muted">Next-token loss (nats): the second copy is predicted almost perfectly. It takes two layers: a previous-token head (layer 4, head 11) writes "the token before me" in each stream, and the induction head matches the current token against it, as in the RASP induction program.</div>
+      <div class="ih-text" v-html="explanation"></div>
+      <div class="muted">Average loss (nats) of the next-token prediction: {{ mean(0, L).toFixed(1) }} on the first copy, {{ mean(L, 2 * L).toFixed(1) }} on the second.</div>
     </div>
   </div>
   <div v-else class="muted">{{ status }}</div>
@@ -49,34 +51,75 @@
 import { computed, onMounted, ref } from 'vue'
 
 const presets = [
-  { l: 4, h: 11, name: 'previous token' },
-  { l: 5, h: 5, name: 'induction' },
-  { l: 6, h: 9, name: 'induction' },
-  { l: 5, h: 1, name: 'induction' },
-  { l: 0, h: 1, name: 'early' },
+  { id: 'ind', l: 5, h: 5, name: 'induction head' },
+  { id: 'prev', l: 4, h: 11, name: 'previous-token head' },
 ]
 const rep = ref(null)
 const status = ref('Loading GPT-2 attention…')
-const sel = ref([5, 5])
-const hover = ref(-1)
-const c = 7, x0 = 46, y0 = 18
-const BW = 430, BH = 95
+const head = ref('ind')
+const q = ref(20)
+const rh = 21, bw = 92, ax = 44, bx = 300, y0 = 22, W = 440
 const L = computed(() => (rep.value ? rep.value.length : 0))
 const T = computed(() => (rep.value ? rep.value.tokens.length : 0))
-const flat = computed(() => rep.value.attn[sel.value[0]][sel.value[1]])
-const w = (i, j) => (i < 0 ? 0 : flat.value[(i * (i + 1)) / 2 + j])
-const shade = v => `rgba(8, 69, 125, ${Math.min(1, 0.03 + (v / 100) * 1.2)})`
+const sel = computed(() => presets.find(p => p.id === head.value))
+const flat = computed(() => rep.value.attn[sel.value.l][sel.value.h])
+const w = (i, j) => flat.value[(i * (i + 1)) / 2 + j]
+const shade = v => `rgba(8, 69, 125, ${Math.min(1, 0.04 + (v / 100) * 1.1)})`
 const vis = t => t.replace(/ /g, '·')
-const bw = computed(() => BW / (2 * L.value))
-const bx = i => i * bw.value
-const by = v => (BH - 22) * (1 - v / 15)
 const mean = (a, b) => rep.value.loss.slice(a, b).reduce((s, v) => s + v, 0) / (b - a)
+const pick = j => { if (j >= 1 && j <= T.value - 2) q.value = j }
+
+// Token 0 is the start token, 1..L the first copy, L+1..2L the second copy;
+// token j of the second copy sits on the same row as token j - L.
+const inA = j => j <= L.value
+const pos = j => ({ x: inA(j) ? ax : bx, y: y0 + (inA(j) ? j : j - L.value) * rh })
+const prevOcc = computed(() => (head.value === 'ind' && q.value > L.value ? q.value - L.value : -1))
+
+const edges = computed(() => {
+  const out = []
+  const s = pos(q.value), sy = s.y + rh / 2 - 1
+  for (let j = 0; j < q.value; j++) {
+    const v = w(q.value, j) / 100
+    if (v < 0.03) continue
+    const t = pos(j), ty = t.y + rh / 2 - 1
+    let d
+    if (inA(j) !== inA(q.value)) {
+      const x1 = bx, x2 = ax + bw
+      d = `M${x1},${sy} C${x1 - 70},${sy} ${x2 + 70},${ty} ${x2},${ty}`
+    } else {
+      // Same column: an arc on the inner side, between the two columns.
+      const x = inA(j) ? ax + bw : bx, dx = (inA(j) ? 1 : -1) * (14 + Math.abs(sy - ty) / 5)
+      d = `M${x},${sy} C${x + dx},${sy} ${x + dx},${ty} ${x},${ty}`
+    }
+    out.push({ j, w: v, d })
+  }
+  return out
+})
+
+const explanation = computed(() => {
+  const t = j => `<b class="mono">${vis(rep.value.tokens[j])}</b>`
+  const pct = j => `${Math.round(w(q.value, j))}%`
+  let top = 0
+  for (let j = 1; j <= q.value; j++) if (w(q.value, j) > w(q.value, top)) top = j
+  const loss = rep.value.loss[q.value].toFixed(1)
+  if (head.value === 'prev') {
+    return `This head puts ${pct(q.value - 1)} of the attention of ${t(q.value)} on the token right before it, ${t(q.value - 1)}. `
+      + `It writes "the previous token is ${t(q.value - 1)}" into the stream of ${t(q.value)}. The induction head in the next layer searches for this information.`
+  }
+  if (q.value <= L.value) {
+    return `${t(q.value)} appears for the first time, so there is nothing to copy: the head puts ${pct(top)} of its attention on ${t(top)}. `
+      + `The next token, ${t(q.value + 1)}, is predicted with loss ${loss}.`
+  }
+  const k = q.value - L.value
+  return `${t(q.value)} already appeared in the first copy (dashed), followed by ${t(k + 1)}. `
+    + `The head puts ${pct(k + 1)} of its attention on that ${t(k + 1)} and copies it forward, so the model predicts ${t(q.value + 1)} with loss ${loss}, against ${rep.value.loss[k].toFixed(1)} in the first copy. `
+    + `To find it, the head matches its current token against "the previous token" written by the previous-token head.`
+})
 
 onMounted(async () => {
   try {
     const res = await fetch(new URL('../../data/gpt2_attention.json', window.location.origin + import.meta.env.BASE_URL))
     rep.value = (await res.json()).repeat
-    hover.value = rep.value.length + 5
   } catch (err) {
     status.value = 'Could not load the GPT-2 attention data.'
   }
@@ -84,17 +127,20 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.ih { display: flex; gap: 1.2em; justify-content: center; align-items: flex-start; margin-top: 2px; font-size: 0.6em; }
-.ih-left { display: flex; flex-direction: column; gap: 0.4em; }
-.ih-heads { display: flex; flex-wrap: wrap; gap: 0.3em; width: 400px; }
-.ih-heads button { padding: 0.1em 0.45em; border: 1px solid #8c0000; background: #fff; color: #8c0000; cursor: pointer; }
+.ih { display: flex; gap: 1.4em; justify-content: center; align-items: flex-start; font-size: 0.6em; }
+.ih-side { display: flex; flex-direction: column; gap: 0.7em; width: 380px; margin-top: 18px; }
+.ih-heads { display: flex; flex-direction: column; gap: 0.3em; }
+.ih-heads button, .ih-step button { padding: 0.1em 0.5em; border: 1px solid #8c0000; background: #fff; color: #8c0000; cursor: pointer; text-align: left; }
 .ih-heads button.on { background: #8c0000; color: #fff; }
 .ih-heads button.on .muted { color: #f3d6d6; }
-.ih-right { display: flex; flex-direction: column; gap: 0.4em; width: 420px; }
-.ih-seq { line-height: 1.6; display: flex; flex-wrap: wrap; row-gap: 2px; }
-.wt { font-family: 'Fira Mono', monospace; padding: 1px 2px; margin-right: 1px; }
-.wt.q { outline: 2px solid #8c0000; }
-.wt.half { margin-left: 0.8em; }
-.ax { font-size: 10px; fill: #667678; }
+.ih-step { display: flex; gap: 0.6em; align-items: center; }
+.ih-step button:disabled { opacity: 0.35; cursor: default; }
+.ih-text { line-height: 1.45; }
+.tok { cursor: pointer; }
+.tk { font-family: 'Fira Mono', monospace; font-size: 11px; }
+.ls { font-size: 10px; fill: #9ba8aa; }
+.ls.hi { fill: #8c0000; font-weight: bold; }
+.hd { font-size: 10px; fill: #667678; }
+.mono, :deep(.mono) { font-family: 'Fira Mono', monospace; }
 .muted { color: #667678; }
 </style>

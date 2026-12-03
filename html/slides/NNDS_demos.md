@@ -44,7 +44,12 @@ import BeamerFrame from '../components/BeamerFrame.vue'
 </div>
 <div class="definition-box">
 
-**Attention and the transformer** (masks and ALiBi, RoPE, the heads of GPT-2, induction heads, RASP): [*Attention and the transformer: interactive demos*](https://sscardapane.github.io/teaching-materials/nnds/Lecture_transformers_demos/)
+**Attention and the transformer** (the heads of GPT-2, induction heads, RASP): [*Attention and the transformer: interactive demos*](https://sscardapane.github.io/teaching-materials/nnds/Lecture_transformers_demos/)
+
+</div>
+<div class="definition-box">
+
+**Modern transformers** (RoPE, masks and ALiBi): [*Modern transformers: interactive demos*](https://sscardapane.github.io/teaching-materials/nnds/Lecture_modern_transformers_demos/)
 
 </div>
 </div>

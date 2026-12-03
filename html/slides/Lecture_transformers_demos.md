@@ -17,43 +17,10 @@ import BeamerTitle from '../components/BeamerTitle.vue'
 </script>
 
 <!-- Written by Claude (2026-10-28): demos for Lecture_transformers.tex, in lecture
-     order. GPT-2 data from scripts/make_gpt2_attention.py. -->
+     order. GPT-2 data from scripts/make_gpt2_attention.py. RoPE and the mask/ALiBi
+     explorer moved to Lecture_modern_transformers_demos.md on 2026-12-03. -->
 
 <BeamerTitle lecture="Attention and the transformer" subtitle="Interactive demos" />
-
----
-layout: full
----
-
-<script setup>
-import BeamerFrame from '../components/BeamerFrame.vue'
-import MaskExplorer from '../components/MaskExplorer.vue'
-</script>
-
-<BeamerFrame title="Masks and positional biases">
-
-The attention weights of one head. With all scores equal, only the mask and the ALiBi penalty decide where each token looks; with random queries and keys, content and position compete.
-
-<MaskExplorer />
-
-</BeamerFrame>
-
----
-layout: full
----
-
-<script setup>
-import BeamerFrame from '../components/BeamerFrame.vue'
-import RopeDial from '../components/RopeDial.vue'
-</script>
-
-<BeamerFrame title="Rotary positional embeddings">
-
-RoPE rotates each pair of components of a query and a key by an angle proportional to its position. Move the two positions, or shift both together.
-
-<RopeDial />
-
-</BeamerFrame>
 
 ---
 layout: full
@@ -83,7 +50,7 @@ import InductionHeads from '../components/InductionHeads.vue'
 
 <BeamerFrame title="Induction heads">
 
-GPT-2 (small, 12 layers of 12 heads) reads fifteen random tokens, repeated twice. In the second copy, an <b>induction head</b> at token $t$ attends to the token after its previous occurrence, and the model copies it ([Olsson et al., 2022](https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html)).
+GPT-2 (small) reads fifteen random tokens twice. Pick a token and a head to see where the head attends from that token ([Olsson et al., 2022](https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html)).
 
 <InductionHeads />
 
