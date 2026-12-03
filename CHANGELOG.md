@@ -14,6 +14,8 @@
   the loss beside each token, two heads (induction 5.5, previous token 4.11)
   instead of five, and a sentence explaining the current selection.
 - Quiz 5 (CNNs): the 1D convolution code question is marked ★★★.
+- New `pdf/nnds/Lecture_autodiff.pdf` (84 pp), exported from Simone's Google
+  Slides deck *Into the land of automatic differentiation*; no LaTeX source.
 - New self-evaluation quiz `Quiz_5_cnns` (13 questions: nine multiple choice,
   three numeric, one code) for the CNN lecture.
 
