@@ -7,3 +7,4 @@ html/dist/
 html/.slidev/
 notebooks/.ipynb_checkpoints/
 notebooks/kmnist/
+notebooks/cifar10/

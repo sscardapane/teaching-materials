@@ -2,7 +2,7 @@
 
 > [!note] Written by Codex (2026-09-14), restructured by Claude (2026-11-20)
 
-PT01 to PT05 are maintained here as one shared set for all courses, including
+PT01 to PT06 are maintained here as one shared set for all courses, including
 NN and NNDS (Simone's decision, October 1, 2026). Lectures can select different
 sections from the same notebooks; additions do not require course-specific copies.
 The canonical directory is `teaching-materials/notebooks/`. The former dated
@@ -28,6 +28,7 @@ taken place (see `RELEASED` in `make_student_notebook.py`).
 | PT04 · solutions | [Open in Colab](https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/PT04_Convolutional_neural_networks_solutions.ipynb) | [Download](https://raw.githubusercontent.com/sscardapane/teaching-materials/main/notebooks/PT04_Convolutional_neural_networks_solutions.ipynb) |
 | PT05 · lab | [Open in Colab](https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/PT05_Training_deeper_networks.ipynb) | [Download](https://raw.githubusercontent.com/sscardapane/teaching-materials/main/notebooks/PT05_Training_deeper_networks.ipynb) |
 | PT05 · solutions | [Open in Colab](https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/PT05_Training_deeper_networks_solutions.ipynb) | [Download](https://raw.githubusercontent.com/sscardapane/teaching-materials/main/notebooks/PT05_Training_deeper_networks_solutions.ipynb) |
+| PT06 · lab | [Open in Colab](https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/PT06_Vision_transformers.ipynb) | [Download](https://raw.githubusercontent.com/sscardapane/teaching-materials/main/notebooks/PT06_Vision_transformers.ipynb) |
 
 ## Lab format (November 2026 redesign)
 
@@ -57,6 +58,7 @@ plan is in the vault note "NN and NNDS - Lab notebooks redesign (plan 2026-11-20
 | PT03 | VJPs of `+`, `*`, `@` (matrices only), `tanh`, `relu`; `backward`; the classifier step | A an MLP with the engine, B `grad`, C Jacobians from VJPs, D JVP and VJP side by side |
 | PT04 | `MyConv2d` (weights and forward, stride 1, padding), `MyMaxPool2d`, a CNN, occlusion maps | A stride, B depthwise convolutions, C translation equivariance, D locally-connected layer, E patches without copies, F receptive fields, G causal convolutions |
 | PT05 | `MyBatchNorm2d` (with running statistics), a residual block and the depth experiment, `MyDropout` | A fusing BN into a convolution, B two bugs with BN, C augmentation and MixUp |
+| PT06 | Data augmentation, `patchify` with einops, `ImageTokenizer` (class token, positional embeddings), single-head attention, multi-head attention with einsum, a pre-normalized block, the ViT; training on CIFAR-10 and the test set are given | A attention maps of the class token, B a CNN and a frozen pre-trained ResNet-18 on small training sets |
 
 ## Files
 
@@ -76,10 +78,11 @@ plan is in the vault note "NN and NNDS - Lab notebooks redesign (plan 2026-11-20
   that every activity check rejects plausible wrong implementations.
 - `data/penguins.csv`: unscaled Palmer Penguins data, supplied for offline use.
 - `kmnist/` (not tracked): KMNIST, downloaded by PT04 and PT05 on first use.
+- `cifar10/` (not tracked): CIFAR-10, downloaded by PT06 on first use (about 170 MB).
 
 ```sh
 python make_student_notebook.py              # after editing an instructor notebook
-python verify_notebooks.py --only PT02       # one lab; without --only, all five
+python verify_notebooks.py --only PT02       # one lab; without --only, all six
 python verify_notebooks.py --write-outputs   # also saves instructor outputs and HTML previews
 ```
 

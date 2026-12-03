@@ -452,12 +452,180 @@ assert abs(mean - train_raw.data[train_idx].float().div(255).mean().item()) < 1e
 print('PASS PT05 checks reject wrong implementations; data splits and statistics are isolated')
 '''
 
+PT06 = COMMON + r'''
+def no_augmentation(mean, std):
+    return v2.Compose([v2.ToImage(), v2.ToDtype(torch.float32, scale=True), v2.Normalize(mean, std)])
+def not_standardized(mean, std):
+    return v2.Compose([v2.ToImage(), v2.RandomHorizontalFlip(), v2.ToDtype(torch.float32, scale=True)])
+def not_float(mean, std):
+    return v2.Compose([v2.ToImage(), v2.RandomHorizontalFlip()])
+for wrong in [no_augmentation, not_standardized, not_float]:
+    must_reject(lambda: check_train_transform(wrong), wrong.__name__)
+
+def patches_channels_first(images, patch_size):
+    return rearrange(images, "b c (h p1) (w p2) -> b (h w) c p1 p2", p1=patch_size, p2=patch_size)
+def patches_column_by_column(images, patch_size):
+    return rearrange(images, "b c (h p1) (w p2) -> b (w h) p1 p2 c", p1=patch_size, p2=patch_size)
+def patches_transposed(images, patch_size):
+    return rearrange(images, "b c (h p1) (w p2) -> b (h w) p2 p1 c", p1=patch_size, p2=patch_size)
+def patches_by_reshape(images, patch_size):
+    b, c, h, w = images.shape
+    return images.reshape(b, (h // patch_size) * (w // patch_size), patch_size, patch_size, c)
+for wrong in [patches_channels_first, patches_column_by_column, patches_transposed, patches_by_reshape]:
+    must_reject(lambda: check_patchify(wrong), wrong.__name__)
+
+GoodTokenizer = ImageTokenizer
+def flat_patches(self, images):
+    return rearrange(patchify(images, self.patch_size), "b t p1 p2 c -> b t (p1 p2 c)")
+def with_class_token(self, x):
+    return torch.cat([self.cls_token.expand(len(x), -1, -1), x], dim=1)
+class ClassTokenLast(GoodTokenizer):
+    def forward(self, images):
+        x = self.embed(flat_patches(self, images))
+        return torch.cat([x, self.cls_token.expand(len(x), -1, -1)], dim=1) + self.pos_embedding
+class ClassTokenWithoutPosition(GoodTokenizer):
+    def forward(self, images):
+        return with_class_token(self, self.embed(flat_patches(self, images)) + self.pos_embedding[:, 1:])
+class NoPositionalEmbedding(GoodTokenizer):
+    def forward(self, images):
+        return with_class_token(self, self.embed(flat_patches(self, images)))
+class ChannelsFirstFlatten(GoodTokenizer):
+    def forward(self, images):
+        x = self.embed(rearrange(patchify(images, self.patch_size), "b t p1 p2 c -> b t (c p1 p2)"))
+        return with_class_token(self, x) + self.pos_embedding
+class ClassTokenBuffer(GoodTokenizer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        token = self.cls_token.detach().clone()
+        del self.cls_token
+        self.register_buffer("cls_token", token)
+for wrong in [ClassTokenLast, ClassTokenWithoutPosition, NoPositionalEmbedding, ChannelsFirstFlatten, ClassTokenBuffer]:
+    must_reject(lambda: check_tokenizer(wrong), wrong.__name__)
+
+GoodSelfAttention = SelfAttention
+class Unscaled(GoodSelfAttention):
+    def forward(self, x):
+        a = (self.q(x) @ self.k(x).transpose(1, 2)).softmax(dim=-1)
+        return a @ self.v(x), a
+class SoftmaxOverQueriesSingle(GoodSelfAttention):
+    def forward(self, x):
+        a = (self.q(x) @ self.k(x).transpose(1, 2) / math.sqrt(x.shape[-1])).softmax(dim=1)
+        return a @ self.v(x), a
+class KeysAsValues(GoodSelfAttention):
+    def forward(self, x):
+        a = (self.q(x) @ self.k(x).transpose(1, 2) / math.sqrt(x.shape[-1])).softmax(dim=-1)
+        return a @ self.k(x), a
+class OutputOnly(GoodSelfAttention):
+    def forward(self, x):
+        a = (self.q(x) @ self.k(x).transpose(1, 2) / math.sqrt(x.shape[-1])).softmax(dim=-1)
+        return a @ self.v(x)
+for wrong in [Unscaled, SoftmaxOverQueriesSingle, KeysAsValues, OutputOnly]:
+    must_reject(lambda: check_self_attention(wrong), wrong.__name__)
+
+GoodMHA = MultiHeadAttention
+def split_heads(self, x):
+    return [rearrange(z, "b t (h d) -> b h t d", h=self.n_heads) for z in self.qkv(x).chunk(3, dim=-1)]
+def finish(self, attention, v, return_attention):
+    out = self.proj(rearrange(attention @ v, "b h t d -> b t (h d)"))
+    return (out, attention) if return_attention else out
+class ScaledByDim(GoodMHA):
+    def forward(self, x, return_attention=False):
+        q, k, v = split_heads(self, x)
+        return finish(self, (q @ k.transpose(-2, -1) / math.sqrt(x.shape[-1])).softmax(dim=-1), v, return_attention)
+class SoftmaxOverQueries(GoodMHA):
+    def forward(self, x, return_attention=False):
+        q, k, v = split_heads(self, x)
+        return finish(self, (q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])).softmax(dim=-2), v, return_attention)
+class InterleavedHeads(GoodMHA):
+    def forward(self, x, return_attention=False):
+        q, k, v = [rearrange(z, "b t (d h) -> b h t d", h=self.n_heads) for z in self.qkv(x).chunk(3, dim=-1)]
+        return finish(self, (q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])).softmax(dim=-1), v, return_attention)
+class MergeWithoutTranspose(GoodMHA):
+    def forward(self, x, return_attention=False):
+        q, k, v = split_heads(self, x)
+        attention = (q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])).softmax(dim=-1)
+        out = self.proj((attention @ v).reshape(x.shape))
+        return (out, attention) if return_attention else out
+class NoOutputProjection(GoodMHA):
+    def forward(self, x, return_attention=False):
+        q, k, v = split_heads(self, x)
+        attention = (q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])).softmax(dim=-1)
+        out = rearrange(attention @ v, "b h t d -> b t (h d)")
+        return (out, attention) if return_attention else out
+for wrong in [ScaledByDim, SoftmaxOverQueries, InterleavedHeads, MergeWithoutTranspose, NoOutputProjection]:
+    must_reject(lambda: check_attention(wrong), wrong.__name__)
+
+GoodBlock = Block
+class PostNorm(GoodBlock):
+    def forward(self, x):
+        x = self.norm1(x + self.attn(x))
+        return self.norm2(x + self.mlp(x))
+class NoMlpResidual(GoodBlock):
+    def forward(self, x):
+        x = x + self.attn(self.norm1(x))
+        return self.mlp(self.norm2(x))
+class ReluMlp(GoodBlock):
+    def __init__(self, dim, n_heads):
+        super().__init__(dim, n_heads)
+        self.mlp[1] = torch.nn.ReLU()
+class SharedNorm(GoodBlock):
+    def forward(self, x):
+        x = x + self.attn(self.norm1(x))
+        return x + self.mlp(self.norm1(x))
+for wrong in [PostNorm, NoMlpResidual, ReluMlp, SharedNorm]:
+    must_reject(lambda: check_block(wrong), wrong.__name__)
+
+GoodViT = ViT
+def vit_blocks(self, x):
+    for block in self.blocks:
+        x = block(x)
+    return x
+class NoFinalNorm(GoodViT):
+    def forward(self, images):
+        return self.head(vit_blocks(self, self.tokenizer(images))[:, 0])
+class MeanPooling(GoodViT):
+    def forward(self, images):
+        return self.head(self.norm(vit_blocks(self, self.tokenizer(images)))[:, 1:].mean(dim=1))
+class LastToken(GoodViT):
+    def forward(self, images):
+        return self.head(self.norm(vit_blocks(self, self.tokenizer(images)))[:, -1])
+class OneBlockOnly(GoodViT):
+    def forward(self, images):
+        return self.head(self.norm(self.blocks[0](self.tokenizer(images)))[:, 0])
+for wrong in [NoFinalNorm, MeanPooling, LastToken, OneBlockOnly]:
+    must_reject(lambda: check_vit(wrong), wrong.__name__)
+
+def attention_without_norm(model, images):
+    x = model.tokenizer(images)
+    attentions = []
+    for block in model.blocks:
+        attentions.append(block.attn(x, return_attention=True)[1])
+        x = block(x)
+    return torch.stack(attentions)
+def attention_same_input(model, images):
+    x = model.tokenizer(images)
+    return torch.stack([block.attn(block.norm1(x), return_attention=True)[1] for block in model.blocks])
+for wrong in [attention_without_norm, attention_same_input]:
+    must_reject(lambda: check_attention_weights(wrong, vit), wrong.__name__)
+
+assert not set(train_idx.tolist()) & set(val_idx.tolist())
+assert len(train_data) == 45_000 and len(val_data) == 5_000 and len(test_data) == 10_000
+assert full_eval.transform is eval_transform and test_data.transform is eval_transform
+assert torch.equal(val_data[0][0], val_data[0][0])
+expected_mean = torch.from_numpy(train_raw.data[train_idx.numpy()]).float().div(255).mean(dim=(0, 1, 2))
+assert torch.allclose(torch.tensor(mean), expected_mean, atol=1e-5)
+assert history["train_loss"][-1] < history["train_loss"][0]
+assert set(comparison) == {"CNN", "ViT", "Pre-trained ResNet-18"} and all(len(v) == len(SIZES) for v in comparison.values())
+print('PASS PT06 checks reject wrong implementations; data splits and statistics are isolated')
+'''
+
 REGRESSIONS = {
     "PT01_Introduction_to_PyTorch": PT01,
     "PT02_Logistic_regression": PT02,
     "PT03_Automatic_differentiation": PT03,
     "PT04_Convolutional_neural_networks": PT04,
     "PT05_Training_deeper_networks": PT05,
+    "PT06_Vision_transformers": PT06,
 }
 INSTRUCTOR_CHECKS = {"PT02_Logistic_regression": PT02_INSTRUCTOR}
 

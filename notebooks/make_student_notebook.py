@@ -1,4 +1,4 @@
-"""Build the student and solutions notebooks (PT01 to PT05) from the instructor sources.
+"""Build the student and solutions notebooks (PT01 to PT06) from the instructor sources.
 
 The instructor notebooks in `instructor/` are the only files to edit:
 
@@ -28,10 +28,12 @@ LABS = [
     "PT03_Automatic_differentiation",
     "PT04_Convolutional_neural_networks",
     "PT05_Training_deeper_networks",
+    "PT06_Vision_transformers",
 ]
 # Solutions are published after the lab has taken place. On November 20, 2026:
 # NNDS held PT01, PT02, PT04 and PT05 (the two parts of the old PT04), NN held PT03.
-RELEASED = set(LABS)
+# PT06 (added December 2, 2026) has not taken place yet.
+RELEASED = set(LABS) - {"PT06_Vision_transformers"}
 COLAB = "https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/"
 
 
