@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-03
+
+> [!note] Written by Claude (2026-12-03)
+
+- PT06 *Vision transformers* merged to main: the student notebook is published,
+  the solutions stay unpublished until after the lab.
+- New HTML deck `Lecture_modern_transformers_demos` with the RoPE dial and the
+  mask/ALiBi explorer, moved from `Lecture_transformers_demos` since relative
+  positional embeddings are now in the modern deck. `NNDS_demos` lists it.
+- Induction-head demo redesigned: the two copies of the sequence side by side,
+  row-aligned, with lines from the selected query to the tokens it attends to,
+  the loss beside each token, two heads (induction 5.5, previous token 4.11)
+  instead of five, and a sentence explaining the current selection.
+- New self-evaluation quiz `Quiz_5_cnns` (13 questions: nine multiple choice,
+  three numeric, one code) for the CNN lecture.
+
 ## 2026-12-02 (evening, PT06)
 
 > [!note] Written by Claude (2026-12-02)
