@@ -462,6 +462,21 @@ def not_float(mean, std):
 for wrong in [no_augmentation, not_standardized, not_float]:
     must_reject(lambda: check_train_transform(wrong), wrong.__name__)
 
+def matmul_summed_over_batch(X, Y):
+    return torch.einsum("bnk,bkm->nm", X, Y)
+def matmul_first_pair(X, Y):
+    return torch.einsum("nk,km->nm", X[0], Y[0]).expand(len(X), -1, -1)
+for wrong in [matmul_summed_over_batch, matmul_first_pair]:
+    must_reject(lambda: check_einsum(wrong, linear), wrong.__name__)
+def linear_without_bias(x, weight, bias):
+    return torch.einsum("btd,ed->bte", x, weight)
+def linear_untransposed(x, weight, bias):
+    return torch.einsum("btd,de->bte", x, weight) + bias
+def linear_one_bias(x, weight, bias):
+    return torch.einsum("btd,ed->bte", x, weight) + bias[0]
+for wrong in [linear_without_bias, linear_untransposed, linear_one_bias]:
+    must_reject(lambda: check_einsum(batched_matmul, wrong), wrong.__name__)
+
 def patches_channels_first(images, patch_size):
     return rearrange(images, "b c (h p1) (w p2) -> b (h w) c p1 p2", p1=patch_size, p2=patch_size)
 def patches_column_by_column(images, patch_size):

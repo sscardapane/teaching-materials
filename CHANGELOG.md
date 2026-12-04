@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-04
+
+> [!note] Written by Claude (2026-12-04)
+
+- PT06: new Section 3 *einops and einsum*, between data augmentation and the
+  patches. Worked examples, each compared with plain PyTorch: `rearrange`
+  (transpose, merge, split, four images side by side), `reduce` (2×2 average
+  pooling), `repeat`, and `torch.einsum` from a transpose to a matrix product.
+  New Activity 2 (★): `batched_matmul` and `linear` with one `einsum` each,
+  checked against `torch.bmm` and `F.linear` (`check_einsum`, with five new
+  regression cases). Later activities and sections move up by one; the einops
+  and einsum paragraphs of the patch and multi-head activities now point to
+  Section 3. The multi-head stub's error message said "Activity 2"; it now
+  names its own activity.
+
 ## 2026-12-03
 
 > [!note] Written by Claude (2026-12-03)

@@ -7802,7 +7802,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="PT06:-Vision-transformers">PT06: Vision transformers<a class="anchor-link" href="#PT06:-Vision-transformers">¶</a></h1><p>This lab follows the lecture on transformers. We build a small vision transformer (ViT) from scratch in PyTorch and train it on CIFAR-10. We add data augmentation to the training images, split the images into patches with einops, turn the patches into tokens with a class token and positional embeddings, write single-head and multi-head self-attention and the pre-normalized transformer block, and put them together into the model of the lecture. Each piece is checked against the PyTorch layer that computes the same thing, using the same weights.</p>
+<h1 id="PT06:-Vision-transformers">PT06: Vision transformers<a class="anchor-link" href="#PT06:-Vision-transformers">¶</a></h1><p>This lab follows the lecture on transformers. We build a small vision transformer (ViT) from scratch in PyTorch and train it on CIFAR-10. We add data augmentation to the training images, practice einops and <code>torch.einsum</code> on small examples, split the images into patches with einops, turn the patches into tokens with a class token and positional embeddings, write single-head and multi-head self-attention and the pre-normalized transformer block, and put them together into the model of the lecture. Each piece is checked against the PyTorch layer that computes the same thing, using the same weights.</p>
 <table>
 <thead>
 <tr>
@@ -7821,45 +7821,51 @@ a.anchor-link {
 </tr>
 <tr>
 <td>2</td>
+<td>Batched products with einsum</td>
+<td>3</td>
+<td>★</td>
+</tr>
+<tr>
+<td>3</td>
 <td>Splitting images into patches with einops</td>
-<td>3</td>
+<td>4</td>
 <td>★</td>
 </tr>
 <tr>
-<td>3</td>
+<td>4</td>
 <td>From patches to tokens</td>
-<td>4</td>
+<td>5</td>
 <td>★★</td>
 </tr>
 <tr>
-<td>4</td>
+<td>5</td>
 <td>Single-head self-attention</td>
-<td>5</td>
+<td>6</td>
 <td>★</td>
 </tr>
 <tr>
-<td>5</td>
-<td>Multi-head self-attention with einsum</td>
 <td>6</td>
+<td>Multi-head self-attention with einsum</td>
+<td>7</td>
 <td>★★</td>
 </tr>
 <tr>
-<td>6</td>
-<td>A pre-normalized transformer block</td>
 <td>7</td>
+<td>A pre-normalized transformer block</td>
+<td>8</td>
 <td>★</td>
 </tr>
 <tr>
-<td>7</td>
-<td>The vision transformer</td>
 <td>8</td>
+<td>The vision transformer</td>
+<td>9</td>
 <td>★</td>
 </tr>
 </tbody>
 </table>
 <p>Exercises are rated from 1 to 3 stars based on expected difficulty. Two optional sections close the notebook: the attention maps of the class token, and a comparison with a CNN and a pre-trained ResNet on small training sets.</p>
 <p><strong>How to work.</strong> Run the cells in order. Each activity ends with a one-line check that stops with a message telling you what to look at. A function you have not written yet raises <code>NotImplementedError</code> the first time it is used, so complete the activities in order. Data loading and the training loop are given. The solutions, with a short explanation for each exercise, will be published after the lab as <a href="https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/PT06_Vision_transformers_solutions.ipynb">PT06 solutions</a>.</p>
-<p>We assume PT01 and PT02 (tensors, autograd and the training loop) and the CNN layers of PT04. In Colab, use a GPU runtime (<em>Runtime → Change runtime type</em>): training the ViT of Section 8 takes a few minutes on a GPU, about 12 minutes on the CPU of a recent laptop, and longer on Colab's CPU runtime.</p>
+<p>We assume PT01 and PT02 (tensors, autograd and the training loop) and the CNN layers of PT04. In Colab, use a GPU runtime (<em>Runtime → Change runtime type</em>): training the ViT of Section 9 takes a few minutes on a GPU, about 12 minutes on the CPU of a recent laptop, and longer on Colab's CPU runtime.</p>
 <blockquote>
 <p>Try to solve these exercises without AI coding assistants.</p>
 </blockquote>
@@ -7908,7 +7914,7 @@ a.anchor-link {
 <span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parameter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">torchvision.transforms</span><span class="w"> </span><span class="kn">import</span> <span class="n">v2</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">einops</span><span class="w"> </span><span class="kn">import</span> <span class="n">rearrange</span><span class="p">,</span> <span class="n">repeat</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">einops</span><span class="w"> </span><span class="kn">import</span> <span class="n">rearrange</span><span class="p">,</span> <span class="n">reduce</span><span class="p">,</span> <span class="n">repeat</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">jaxtyping</span><span class="w"> </span><span class="kn">import</span> <span class="n">Float</span>
 
 <span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
@@ -7941,6 +7947,24 @@ a.anchor-link {
     <span class="k">assert</span> <span class="ow">not</span> <span class="n">torch</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">again</span><span class="p">,</span> <span class="n">out</span><span class="p">[:</span><span class="mi">16</span><span class="p">]),</span> \
         <span class="s2">"The transform returns the same images at every call: add at least one random augmentation."</span>
     <span class="nb">print</span><span class="p">(</span><span class="s2">"make_train_transform returns standardized 3×32×32 images that change at every call."</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_einsum</span><span class="p">(</span><span class="n">batched_matmul</span><span class="p">,</span> <span class="n">linear</span><span class="p">):</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+    <span class="n">X</span><span class="p">,</span> <span class="n">Y</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">batched_matmul</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">Y</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> \
+        <span class="sa">f</span><span class="s2">"batched_matmul should return shape (batch, n, m) = (3, 4, 2), not </span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2">: keep the batch axis in the output."</span>
+    <span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">bmm</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">Y</span><span class="p">),</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">),</span> \
+        <span class="s2">"batched_matmul differs from torch.bmm: output[i] should be X[i] @ Y[i], summing over k."</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">bias</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">linear</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">bias</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> \
+        <span class="sa">f</span><span class="s2">"linear should return shape (batch, tokens, d_out) = (2, 6, 3), not </span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
+    <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">linear</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">weight</span><span class="p">),</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">AssertionError</span><span class="p">(</span><span class="s2">"linear is right without the bias: add bias."</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">linear</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">bias</span><span class="p">),</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">),</span> \
+        <span class="s2">"linear differs from F.linear: the output is x W^T + b, with weight of shape (d_out, d_in) as in nn.Linear."</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"batched_matmul matches torch.bmm and linear matches F.linear."</span><span class="p">)</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">check_patchify</span><span class="p">(</span><span class="n">patchify</span><span class="p">):</span>
     <span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
@@ -8345,16 +8369,214 @@ a.anchor-link {
 </div>
 </div>
 </div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=vit-einops-text">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="3.-Activity-2:-einops-and-einsum-%E2%98%85">3. Activity 2: einops and einsum ★<a class="anchor-link" href="#3.-Activity-2:-einops-and-einsum-%E2%98%85">¶</a></h2><p>The next activities use two tools that refer to the axes of a tensor by name instead of by position. <a href="https://einops.rocks/">einops</a> moves, merges, splits, reduces and copies axes with a pattern such as <code>"b c h w -&gt; b (c h w)"</code>. <a href="https://docs.pytorch.org/docs/stable/generated/torch.einsum.html"><code>torch.einsum</code></a> multiplies tensors and sums over axes with a pattern such as <code>"ik,kj-&gt;ij"</code>. The cells below run a few examples of each, from simple to harder, and compare each result with the PyTorch code that computes the same thing.</p>
+<p><strong>rearrange.</strong> A pattern lists the axes of the input, an arrow, and the axes of the output; the names are up to you. <code>rearrange</code> only moves values around. An axis that changes position gives a transpose. Axes in parentheses on the right are merged into one axis. An axis in parentheses on the left is split into several, and you pass the size of all parts but one.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=vit-einops-rearrange">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">rearrange</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="s2">"h w -&gt; w h"</span><span class="p">))</span>                   <span class="c1"># Transpose: x.T</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">rearrange</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="s2">"h w -&gt; (h w)"</span><span class="p">))</span>                 <span class="c1"># Merge: x.reshape(-1)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">rearrange</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="s2">"h w -&gt; (w h)"</span><span class="p">))</span>                 <span class="c1"># The order inside the parentheses matters: x.T.reshape(-1)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">rearrange</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">6</span><span class="p">),</span> <span class="s2">"(h w) -&gt; h w"</span><span class="p">,</span> <span class="n">h</span><span class="o">=</span><span class="mi">2</span><span class="p">))</span>  <span class="c1"># Split, giving the size of h: torch.arange(6).reshape(2, 3)</span>
+
+<span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">equal</span><span class="p">(</span><span class="n">rearrange</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="s2">"h w -&gt; w h"</span><span class="p">),</span> <span class="n">x</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>
+<span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">equal</span><span class="p">(</span><span class="n">rearrange</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="s2">"h w -&gt; (w h)"</span><span class="p">),</span> <span class="n">x</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=vit-einops-images-text">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The same patterns work on a batch of images $(B, C, H, W)$. The first line below flattens each image, as <code>xb.reshape(len(xb), -1)</code> does. The second merges the batch axis with the width, which places four training images side by side in one image of width $4W$:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=vit-einops-images">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">rearrange</span><span class="p">(</span><span class="n">xb</span><span class="p">,</span> <span class="s2">"b c h w -&gt; b (c h w)"</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="n">row</span> <span class="o">=</span> <span class="n">rearrange</span><span class="p">(</span><span class="n">xb</span><span class="p">[:</span><span class="mi">4</span><span class="p">],</span> <span class="s2">"b c h w -&gt; c h (b w)"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mf">1.6</span><span class="p">))</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">to_image</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">axis</span><span class="p">(</span><span class="s2">"off"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=vit-einops-reduce-text">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p><strong>reduce and repeat.</strong> <code>reduce</code> takes the same patterns and an operation, applied over the axes that are missing on the right. Splitting the height and the width into groups of 2 and averaging over each group is the 2×2 average pooling of the CNN lecture. <code>repeat</code> does the opposite: it adds an axis, or makes an axis longer, by copying values.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=vit-einops-reduce">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">image</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">16.0</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+<span class="n">pooled</span> <span class="o">=</span> <span class="n">reduce</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="s2">"b c (h 2) (w 2) -&gt; b c h w"</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">image</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">pooled</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">sep</span><span class="o">=</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+<span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">equal</span><span class="p">(</span><span class="n">pooled</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">avg_pool2d</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+
+<span class="n">v</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">repeat</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="s2">"d -&gt; b d"</span><span class="p">,</span> <span class="n">b</span><span class="o">=</span><span class="mi">2</span><span class="p">))</span>                   <span class="c1"># A new axis of size 2: v.expand(2, -1)</span>
+<span class="n">small</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">]])</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">repeat</span><span class="p">(</span><span class="n">small</span><span class="p">,</span> <span class="s2">"h w -&gt; (h 2) (w 2)"</span><span class="p">))</span>          <span class="c1"># Each value becomes a 2×2 block</span>
+<span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">equal</span><span class="p">(</span><span class="n">repeat</span><span class="p">(</span><span class="n">small</span><span class="p">,</span> <span class="s2">"h w -&gt; (h 2) (w 2)"</span><span class="p">),</span> <span class="n">small</span><span class="o">.</span><span class="n">repeat_interleave</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">repeat_interleave</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=vit-einsum-text">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p><strong>einsum.</strong> <code>torch.einsum</code> takes one letter per axis for each input, an arrow, and the letters of the output. Entries of the inputs with the same values of the shared letters are multiplied, and the letters missing from the output are summed over. The examples go from one matrix to a matrix product:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=vit-einsum">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">M</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">6.0</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="n">N</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">12.0</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+<span class="n">u</span><span class="p">,</span> <span class="n">v</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">]),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">])</span>
+<span class="n">examples</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="s2">"ij-&gt;ji"</span><span class="p">,</span> <span class="p">(</span><span class="n">M</span><span class="p">,),</span> <span class="n">M</span><span class="o">.</span><span class="n">T</span><span class="p">),</span>                    <span class="c1"># Transpose: no letter is missing, nothing is summed.</span>
+    <span class="p">(</span><span class="s2">"ij-&gt;j"</span><span class="p">,</span> <span class="p">(</span><span class="n">M</span><span class="p">,),</span> <span class="n">M</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)),</span>            <span class="c1"># i is missing: sum over the rows.</span>
+    <span class="p">(</span><span class="s2">"i,i-&gt;"</span><span class="p">,</span> <span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">),</span> <span class="n">u</span> <span class="o">@</span> <span class="n">v</span><span class="p">),</span>                 <span class="c1"># Dot product: multiply, then sum over i.</span>
+    <span class="p">(</span><span class="s2">"i,j-&gt;ij"</span><span class="p">,</span> <span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">),</span> <span class="n">torch</span><span class="o">.</span><span class="n">outer</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">)),</span>   <span class="c1"># Outer product: different letters, nothing is summed.</span>
+    <span class="p">(</span><span class="s2">"ij,j-&gt;i"</span><span class="p">,</span> <span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">u</span><span class="p">),</span> <span class="n">M</span> <span class="o">@</span> <span class="n">u</span><span class="p">),</span>               <span class="c1"># Matrix times vector: sum over j.</span>
+    <span class="p">(</span><span class="s2">"ik,kj-&gt;ij"</span><span class="p">,</span> <span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">N</span><span class="p">),</span> <span class="n">M</span> <span class="o">@</span> <span class="n">N</span><span class="p">),</span>             <span class="c1"># Matrix product: sum over k.</span>
+<span class="p">]</span>
+<span class="k">for</span> <span class="n">pattern</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="n">examples</span><span class="p">:</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="o">*</span><span class="n">inputs</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">expected</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">pattern</span><span class="si">:</span><span class="s2">&gt;10</span><span class="si">}</span><span class="s2"> gives shape </span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=vit-einsum-todo">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<blockquote>
+<p><strong>TODO</strong> (★): write each function with one call to <code>torch.einsum</code>. <code>batched_matmul</code> multiplies a batch of matrices $X$ of shape $(B, n, k)$ by a batch $Y$ of shape $(B, k, m)$, one pair at a time: <code>out[i] = X[i] @ Y[i]</code>, as <code>torch.bmm</code> does. <code>linear</code> applies a linear layer to a batch of token sequences $x$ of shape $(B, T, D_{in})$: the output is $x W^\top + b$, with <code>weight</code> of shape $(D_{out}, D_{in})$ as in <code>nn.Linear</code>. Write it without transposing <code>weight</code>.</p>
+</blockquote>
+<p>Hint: in both functions, the letter of the batch axis appears in the inputs and in the output.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs celltag_exercise" id="cell-id=vit-einsum-exercise">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">batched_matmul</span><span class="p">(</span><span class="n">X</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch n k"</span><span class="p">],</span> <span class="n">Y</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch k m"</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch n m"</span><span class="p">]:</span>
+    <span class="c1"># TODO: complete the code.</span>
+    <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 2: batched_matmul"</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">linear</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch tokens d_in"</span><span class="p">],</span> <span class="n">weight</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"d_out d_in"</span><span class="p">],</span>
+           <span class="n">bias</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"d_out"</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch tokens d_out"</span><span class="p">]:</span>
+    <span class="c1"># TODO: complete the code.</span>
+    <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 2: linear"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=vit-einsum-check-text">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p><code>check_einsum</code> compares <code>batched_matmul</code> with <code>torch.bmm</code> and <code>linear</code> with <code>F.linear</code>, on random inputs.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=vit-einsum-check">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">check_einsum</span><span class="p">(</span><span class="n">batched_matmul</span><span class="p">,</span> <span class="n">linear</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
 <div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=vit-patch-text">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="3.-Activity-2:-patches-with-einops-%E2%98%85">3. Activity 2: patches with einops ★<a class="anchor-link" href="#3.-Activity-2:-patches-with-einops-%E2%98%85">¶</a></h2><p>A transformer works on a sequence of tokens. As in the lecture, we split an image of shape $(C, H, W)$ into non-overlapping patches of size $P \times P$. This gives $T = HW/P^2$ patches: for CIFAR-10 and $P = 4$, 64 patches of 4×4 pixels.</p>
-<p><a href="https://einops.rocks/">einops</a> writes operations like this one as a pattern on the names of the axes. For example, <code>rearrange(x, "b c h w -&gt; b h w c")</code> moves the channels last, <code>rearrange(x, "b c h w -&gt; b (c h w)")</code> flattens each image, and <code>rearrange(x, "b c (h p) w -&gt; b c h p w", p=2)</code> splits the rows into groups of 2. Axes in parentheses are merged on the right of the arrow and split on the left.</p>
+<h2 id="4.-Activity-3:-patches-with-einops-%E2%98%85">4. Activity 3: patches with einops ★<a class="anchor-link" href="#4.-Activity-3:-patches-with-einops-%E2%98%85">¶</a></h2><p>A transformer works on a sequence of tokens. As in the lecture, we split an image of shape $(C, H, W)$ into non-overlapping patches of size $P \times P$. This gives $T = HW/P^2$ patches: for CIFAR-10 and $P = 4$, 64 patches of 4×4 pixels.</p>
+<p>This split is one call to <code>rearrange</code>, with the splitting and merging of axes of Section 3.</p>
 <blockquote>
-<p><strong>TODO</strong> (★): after reading the first part of the <a href="https://einops.rocks/1-einops-basics/">einops tutorial</a>, write <code>patchify</code>, which turns a batch of images of shape $(B, C, H, W)$ into a tensor of shape $(B, T, P, P, C)$ with one call to <code>rearrange</code>. Order the patches row by row (left to right, then top to bottom). <code>patches[b, t]</code> is then patch $t$ as a small $P \times P$ image with the channels last, the layout of <code>plt.imshow</code>. You can assume that $H$ and $W$ are multiples of $P$.</p>
+<p><strong>TODO</strong> (★): write <code>patchify</code>, which turns a batch of images of shape $(B, C, H, W)$ into a tensor of shape $(B, T, P, P, C)$ with one call to <code>rearrange</code>. Order the patches row by row (left to right, then top to bottom). <code>patches[b, t]</code> is then patch $t$ as a small $P \times P$ image with the channels last, the layout of <code>plt.imshow</code>. You can assume that $H$ and $W$ are multiples of $P$. The first part of the <a href="https://einops.rocks/1-einops-basics/">einops tutorial</a> has more examples.</p>
 </blockquote>
 </div>
 </div>
@@ -8369,7 +8591,7 @@ a.anchor-link {
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">patchify</span><span class="p">(</span><span class="n">images</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch channels height width"</span><span class="p">],</span> <span class="n">patch_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch tokens patch patch channels"</span><span class="p">]:</span>
     <span class="c1"># TODO: complete the code.</span>
-    <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 2: patchify"</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 3: patchify"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -8437,7 +8659,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="4.-Activity-3:-from-patches-to-tokens-%E2%98%85%E2%98%85">4. Activity 3: from patches to tokens ★★<a class="anchor-link" href="#4.-Activity-3:-from-patches-to-tokens-%E2%98%85%E2%98%85">¶</a></h2><p>The ViT of the lecture turns the patches into the input of the first block in three steps:</p>
+<h2 id="5.-Activity-4:-from-patches-to-tokens-%E2%98%85%E2%98%85">5. Activity 4: from patches to tokens ★★<a class="anchor-link" href="#5.-Activity-4:-from-patches-to-tokens-%E2%98%85%E2%98%85">¶</a></h2><p>The ViT of the lecture turns the patches into the input of the first block in three steps:</p>
 <ol>
 <li>each patch is flattened to $P^2C$ values and projected to $D$ features by a linear layer shared by all patches (<code>embed</code>);</li>
 <li>the class token $c \in \mathbb{R}^D$, a trainable vector that is the same for every image, is prepended, giving $T + 1$ tokens; the head of the model reads its output at the end;</li>
@@ -8462,11 +8684,11 @@ a.anchor-link {
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">patch_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">in_channels</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="c1"># TODO: complete the code.</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 3: ImageTokenizer.__init__"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 4: ImageTokenizer.__init__"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">images</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch channels height width"</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch tokens dim"</span><span class="p">]:</span>
         <span class="c1"># TODO: complete the code.</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 3: ImageTokenizer.forward"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 4: ImageTokenizer.forward"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -8493,7 +8715,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="5.-Activity-4:-single-head-self-attention-%E2%98%85">5. Activity 4: single-head self-attention ★<a class="anchor-link" href="#5.-Activity-4:-single-head-self-attention-%E2%98%85">¶</a></h2><p>We start with one head, as in the lecture. For tokens $X \sim (T, D)$,</p>
+<h2 id="6.-Activity-5:-single-head-self-attention-%E2%98%85">6. Activity 5: single-head self-attention ★<a class="anchor-link" href="#6.-Activity-5:-single-head-self-attention-%E2%98%85">¶</a></h2><p>We start with one head, as in the lecture. For tokens $X \sim (T, D)$,</p>
 <p>$$Q = X W_q, \qquad K = X W_k, \qquad V = X W_v, \qquad H = A V, \qquad A = \text{softmax}\left(\frac{Q K^\top}{\sqrt{D}}\right),$$</p>
 <p>with the softmax applied to each row. Row $i$ of $A \sim (T, T)$ holds the weights that token $i$ gives to all the tokens. There is no causal mask: every patch attends to every other patch.</p>
 <blockquote>
@@ -8520,7 +8742,7 @@ a.anchor-link {
 
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch tokens dim"</span><span class="p">]):</span>
         <span class="c1"># TODO: complete the code. Return the output and the attention matrix.</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 4: SelfAttention.forward"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 5: SelfAttention.forward"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -8591,12 +8813,12 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="6.-Activity-5:-multi-head-self-attention-with-einsum-%E2%98%85%E2%98%85">6. Activity 5: multi-head self-attention with einsum ★★<a class="anchor-link" href="#6.-Activity-5:-multi-head-self-attention-with-einsum-%E2%98%85%E2%98%85">¶</a></h2><p>With $h$ heads, each head $i$ has its own queries, keys and values of size $D_k = D/h$, and computes the attention of Activity 4 with $\sqrt{D_k}$ in place of $\sqrt{D}$:</p>
+<h2 id="7.-Activity-6:-multi-head-self-attention-with-einsum-%E2%98%85%E2%98%85">7. Activity 6: multi-head self-attention with einsum ★★<a class="anchor-link" href="#7.-Activity-6:-multi-head-self-attention-with-einsum-%E2%98%85%E2%98%85">¶</a></h2><p>With $h$ heads, each head $i$ has its own queries, keys and values of size $D_k = D/h$, and computes the attention of Activity 5 with $\sqrt{D_k}$ in place of $\sqrt{D}$:</p>
 <p>$$Q_i = X W_{q,i}, \qquad K_i = X W_{k,i}, \qquad V_i = X W_{v,i}, \qquad H_i = \text{softmax}\left(\frac{Q_i K_i^\top}{\sqrt{D_k}}\right) V_i.$$</p>
 <p>The outputs of the heads are concatenated and projected back to $D$ features:</p>
 <p>$$\text{MHA}(X) = \begin{bmatrix} H_1 &amp; \cdots &amp; H_h \end{bmatrix} W_o.$$</p>
-<p>As in most implementations, the layer <code>qkv</code> computes the queries, keys and values of all heads with one matrix product, from $D$ to $3D$ features. Its first $D$ outputs are the queries, the next $D$ the keys and the last $D$ the values. Within each group of $D$ features, head $i$ uses the features from $i D_k$ to $(i + 1) D_k$. The layer <code>proj</code> is $W_o$. Both layers have a bias, as in PyTorch's <code>nn.MultiheadAttention</code>. With $h = 1$, this is Activity 4 followed by $W_o$.</p>
-<p>We write it with einops and <code>torch.einsum</code>. Like <code>rearrange</code>, <code>einsum</code> names the axes of its inputs and of its output, and it sums over the axes that do not appear in the output. For example, <code>torch.einsum("ij,jk-&gt;ik", A, B)</code> is <code>A @ B</code>, and <code>torch.einsum("bij,bkj-&gt;bik", Q, K)</code> is <code>Q @ K.transpose(1, 2)</code>.</p>
+<p>As in most implementations, the layer <code>qkv</code> computes the queries, keys and values of all heads with one matrix product, from $D$ to $3D$ features. Its first $D$ outputs are the queries, the next $D$ the keys and the last $D$ the values. Within each group of $D$ features, head $i$ uses the features from $i D_k$ to $(i + 1) D_k$. The layer <code>proj</code> is $W_o$. Both layers have a bias, as in PyTorch's <code>nn.MultiheadAttention</code>. With $h = 1$, this is Activity 5 followed by $W_o$.</p>
+<p>We write it with einops and <code>torch.einsum</code>, as in Section 3. For example, <code>torch.einsum("bij,bkj-&gt;bik", Q, K)</code> is <code>Q @ K.transpose(1, 2)</code>: as in your <code>linear</code>, the last axis of both inputs is summed.</p>
 <blockquote>
 <p><strong>TODO</strong> (★★): complete <code>forward</code> for a batch $(B, T, D)$. Split the output of <code>qkv</code> into queries, keys and values of shape $(B, h, T, D_k)$ with <code>rearrange</code>, compute the scores and $A V$ with <code>torch.einsum</code>, merge the heads back to $(B, T, D)$ with <code>rearrange</code>, and apply <code>proj</code>. With <code>return_attention=True</code>, return the output and the attention matrices $A$, of shape $(B, h, T, T)$. Do not use <code>F.scaled_dot_product_attention</code> or <code>nn.MultiheadAttention</code>: the check compares your layer with them.</p>
 </blockquote>
@@ -8622,7 +8844,7 @@ a.anchor-link {
 
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch tokens dim"</span><span class="p">],</span> <span class="n">return_attention</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">):</span>
         <span class="c1"># TODO: complete the code.</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 2: MultiHeadAttention.forward"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 6: MultiHeadAttention.forward"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -8675,7 +8897,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="7.-Activity-6:-the-transformer-block-%E2%98%85">7. Activity 6: the transformer block ★<a class="anchor-link" href="#7.-Activity-6:-the-transformer-block-%E2%98%85">¶</a></h2><p>The ViT uses the pre-normalized block of the lecture. The attention layer mixes the tokens, and an MLP with two layers updates each token separately:</p>
+<h2 id="8.-Activity-7:-the-transformer-block-%E2%98%85">8. Activity 7: the transformer block ★<a class="anchor-link" href="#8.-Activity-7:-the-transformer-block-%E2%98%85">¶</a></h2><p>The ViT uses the pre-normalized block of the lecture. The attention layer mixes the tokens, and an MLP with two layers updates each token separately:</p>
 <p>$$H = X + \text{MHA}(\text{LayerNorm}(X)), \qquad \text{Block}(X) = H + \text{MLP}(\text{LayerNorm}(H)).$$</p>
 <p>The MLP has $4D$ hidden units and the GELU activation, as in the original ViT.</p>
 <blockquote>
@@ -8696,11 +8918,11 @@ a.anchor-link {
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="c1"># TODO: complete the code.</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 6: Block.__init__"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 7: Block.__init__"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch tokens dim"</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch tokens dim"</span><span class="p">]:</span>
         <span class="c1"># TODO: complete the code.</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 6: Block.forward"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 7: Block.forward"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -8727,9 +8949,9 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="8.-Activity-7:-the-vision-transformer-%E2%98%85">8. Activity 7: the vision transformer ★<a class="anchor-link" href="#8.-Activity-7:-the-vision-transformer-%E2%98%85">¶</a></h2><p>We now have all the pieces. The ViT of the lecture:</p>
+<h2 id="9.-Activity-8:-the-vision-transformer-%E2%98%85">9. Activity 8: the vision transformer ★<a class="anchor-link" href="#9.-Activity-8:-the-vision-transformer-%E2%98%85">¶</a></h2><p>We now have all the pieces. The ViT of the lecture:</p>
 <ol>
-<li>turns the images into $T + 1$ tokens with the <code>ImageTokenizer</code> of Activity 3;</li>
+<li>turns the images into $T + 1$ tokens with the <code>ImageTokenizer</code> of Activity 4;</li>
 <li>applies <code>depth</code> transformer blocks;</li>
 <li>applies a final layer normalization: with pre-normalized blocks, the residual stream is otherwise never normalized;</li>
 <li>applies a linear head to the output of the class token.</li>
@@ -8753,11 +8975,11 @@ a.anchor-link {
                  <span class="n">depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">6</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span> <span class="n">n_classes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="c1"># TODO: complete the code.</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 7: ViT.__init__"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 8: ViT.__init__"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">images</span><span class="p">:</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch channels height width"</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Float</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="s2">"batch n_classes"</span><span class="p">]:</span>
         <span class="c1"># TODO: complete the code.</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 7: ViT.forward"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Complete Activity 8: ViT.forward"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -8894,7 +9116,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="9.-The-test-set">9. The test set<a class="anchor-link" href="#9.-The-test-set">¶</a></h2><p>We use the test set once, for the final model:</p>
+<h2 id="10.-The-test-set">10. The test set<a class="anchor-link" href="#10.-The-test-set">¶</a></h2><p>We use the test set once, for the final model:</p>
 </div>
 </div>
 </div>
@@ -9151,7 +9373,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p><strong>Discuss.</strong> How large are the gaps between the three models for each training set? Which assumptions of the CNN help when there are few images, and what does the pre-trained ResNet bring in addition? The ViT of Section 8, trained on 45,000 images for 5 epochs, is a third point for the ViT: where would you expect the CNN to be?</p>
+<p><strong>Discuss.</strong> How large are the gaps between the three models for each training set? Which assumptions of the CNN help when there are few images, and what does the pre-trained ResNet bring in addition? The ViT of Section 9, trained on 45,000 images for 5 epochs, is a third point for the ViT: where would you expect the CNN to be?</p>
 </div>
 </div>
 </div>

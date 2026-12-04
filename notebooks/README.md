@@ -58,7 +58,7 @@ plan is in the vault note "NN and NNDS - Lab notebooks redesign (plan 2026-11-20
 | PT03 | VJPs of `+`, `*`, `@` (matrices only), `tanh`, `relu`; `backward`; the classifier step | A an MLP with the engine, B `grad`, C Jacobians from VJPs, D JVP and VJP side by side |
 | PT04 | `MyConv2d` (weights and forward, stride 1, padding), `MyMaxPool2d`, a CNN, occlusion maps | A stride, B depthwise convolutions, C translation equivariance, D locally-connected layer, E patches without copies, F receptive fields, G causal convolutions |
 | PT05 | `MyBatchNorm2d` (with running statistics), a residual block and the depth experiment, `MyDropout` | A fusing BN into a convolution, B two bugs with BN, C augmentation and MixUp |
-| PT06 | Data augmentation, `patchify` with einops, `ImageTokenizer` (class token, positional embeddings), single-head attention, multi-head attention with einsum, a pre-normalized block, the ViT; training on CIFAR-10 and the test set are given | A attention maps of the class token, B a CNN and a frozen pre-trained ResNet-18 on small training sets |
+| PT06 | Data augmentation, einops and einsum examples with `batched_matmul` and `linear` in einsum, `patchify` with einops, `ImageTokenizer` (class token, positional embeddings), single-head attention, multi-head attention with einsum, a pre-normalized block, the ViT; training on CIFAR-10 and the test set are given | A attention maps of the class token, B a CNN and a frozen pre-trained ResNet-18 on small training sets |
 
 ## Files
 
