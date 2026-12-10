@@ -467,7 +467,7 @@ const items = [
   { id: '5-q10', title: 'Byte pair encoding', stars: 2, slide: 12 },
   { id: '5-q11', title: 'Causal and dilated convolutions', stars: 2, slide: 13 },
   { id: '5-q12', title: 'Language models and decoding', stars: 2, slide: 14 },
-  { id: '5-q13', title: 'A 1D convolution', stars: 2, slide: 15 },
+  { id: '5-q13', title: 'A 1D convolution', stars: 3, slide: 15 },
 ]
 </script>
 

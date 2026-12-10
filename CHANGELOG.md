@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-10
+
+> [!note] Written by Claude (2026-12-10)
+
+- New self-evaluation quiz `Quiz_6_deeper_models` (15 questions: eight
+  multiple choice, six numeric, one code) for the lecture *Building deeper
+  models*: BN, running averages, BN folding, LN and RMSNorm, scale invariance
+  and weight decay, γ and β, residual blocks, regularization, CutMix, dropout,
+  and a NumPy BN training step. Explanations link to the exported PDF pages.
+- Quiz 5: the summary slide now also shows the 1D convolution question with
+  three stars.
+
 ## 2026-12-04
 
 > [!note] Written by Claude (2026-12-04)
