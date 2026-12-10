@@ -32,7 +32,7 @@ import BeamerFrame from '../components/BeamerFrame.vue'
 
 <BeamerFrame title="How this quiz works">
 
-There are 15 questions in total, each graded 1 to 3 stars based on expected difficulty.
+There are 15 questions in total, each graded 1 to 3 stars based on expected difficulty. Questions 6 and 7 are optional: they cover scale invariance and the interaction between weight decay and normalization.
 
 <p>You can retry a question as many times as you like, or ask for the solution. Every solution comes with an explanation.</p>
 
@@ -189,7 +189,7 @@ const options = [
 ]
 </script>
 
-<BeamerFrame title="6 · Scale invariance  ★★">
+<BeamerFrame title="6 · Scale invariance (optional)  ★★">
 
 A unit computes $\mathbf{z}=\mathbf{X}\mathbf{w}$, followed by BN with fixed $\gamma,\beta$ (neglect $\varepsilon$). Write $\mathbf{g}(\mathbf{w})=\nabla\mathcal{L}(\mathbf{w})$. Which statements are true?
 
@@ -211,7 +211,7 @@ layout: full
 import BeamerFrame from '../components/BeamerFrame.vue'
 </script>
 
-<BeamerFrame title="7 · Weight decay as a learning rate  ★★">
+<BeamerFrame title="7 · Weight decay as a learning rate (optional)  ★★">
 
 We train weights followed by BN with SGD, $\eta=0.1$ and weight decay $\lambda=5\cdot10^{-4}$. Once the decay and the gradient steps balance the norm, by about how many radians does the direction $\mathbf{u}$ turn at each step?
 
@@ -492,8 +492,8 @@ const items = [
   { id: '6-q3', title: 'The running average', stars: 2, slide: 5 },
   { id: '6-q4', title: 'Fusing batch normalization', stars: 2, slide: 6 },
   { id: '6-q5', title: 'Layer normalization and RMSNorm', stars: 1, slide: 7 },
-  { id: '6-q6', title: 'Scale invariance', stars: 2, slide: 8 },
-  { id: '6-q7', title: 'Weight decay as a learning rate', stars: 2, slide: 9 },
+  { id: '6-q6', title: 'Scale invariance (optional)', stars: 2, slide: 8 },
+  { id: '6-q7', title: 'Weight decay as a learning rate (optional)', stars: 2, slide: 9 },
   { id: '6-q8', title: 'Why we keep γ and β', stars: 2, slide: 10 },
   { id: '6-q9', title: 'Residual blocks', stars: 1, slide: 11 },
   { id: '6-q10', title: 'Counting blocks', stars: 1, slide: 12 },
