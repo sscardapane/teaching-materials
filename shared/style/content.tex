@@ -126,3 +126,68 @@
     tfsum/.style={circle, draw=drawgray, fill=white, minimum size=0.45cm, inner sep=0pt, font=\small},
     tflab/.style={font=\scriptsize, text=black!60},
 }
+
+% Modern transformers (Claude, 2026-12-11): the pre-normalized block with one
+% component highlighted (pos, norm, attn, mlp; none shows all of them), and
+% the slide that opens each part of the lecture.
+\tikzset{
+    bmdim/.style={opacity=0.3, text opacity=0.5},
+    bmhl/.style={line width=1.4pt, draw=drawred},
+}
+\newcommand{\blockmap}[1]{%
+    \ifstrequal{#1}{none}{\tikzset{bmd/.style={}}}{\tikzset{bmd/.style={bmdim}}}%
+    \begin{tikzpicture}[x=1cm, y=1cm,
+            bm pos/.style={bmd}, bm norm/.style={bmd},
+            bm attn/.style={bmd}, bm mlp/.style={bmd}, bm none/.style={},
+            bm #1/.style={bmhl},
+            bmb/.style={tfblk, minimum width=1.45cm, minimum height=0.65cm},
+            bmn/.style={tfnorm, minimum width=1.75cm, minimum height=0.65cm},
+            bmskip/.style={tfarr, drawgray!70},
+        ]
+        \node[font=\small] (x) at (0,0) {$\vc{X}$};
+        \node[tfsum] (p) at (1.0,0) {$+$};
+        \node[tfblk, draw=drawgray, fill=drawgray_l, minimum width=1.6cm, minimum height=0.55cm, font=\footnotesize, bm pos] (pe) at (1.0,-1.05) {positions};
+        \node[bmn, bm norm] (n1) at (2.75,0) {LayerNorm};
+        \node[bmb, bm attn] (a) at (4.75,0) {MHA};
+        \node[tfsum] (m1) at (6.2,0) {$+$};
+        \node[bmn, bm norm] (n2) at (7.95,0) {LayerNorm};
+        \node[bmb, bm mlp] (f) at (9.95,0) {MLP};
+        \node[tfsum] (m2) at (11.4,0) {$+$};
+        \node[font=\small] (y) at (12.3,0) {$\vc{H}$};
+        \draw[tfarr] (x) -- (p); \draw[tfarr] (pe) -- (p);
+        \draw[tfarr] (p) -- (n1); \draw[tfarr] (n1) -- (a); \draw[tfarr] (a) -- (m1);
+        \draw[tfarr] (m1) -- (n2); \draw[tfarr] (n2) -- (f); \draw[tfarr] (f) -- (m2);
+        \draw[tfarr] (m2) -- (y);
+        \draw[bmskip] (1.6,0) -- (1.6,0.7) -| (m1);
+        \draw[bmskip] (6.75,0) -- (6.75,0.7) -| (m2);
+        \fill[drawgray] (1.6,0) circle (1.3pt); \fill[drawgray] (6.75,0) circle (1.3pt);
+        \node[tflab, below=3pt] at (a.south) {softmax attention};
+        \node[tflab, below=3pt] at (f.south) {ReLU, $4D$ hidden};
+    \end{tikzpicture}%
+}
+% \partslide{title}{component}{in the previous lectures}{in recent models}
+\newcommand{\partslide}[4]{%
+    \begin{frame}{#1}
+        \vfill
+        \centering
+        \scalebox{0.9}{\blockmap{#2}}
+        \par\vspace{1.5em}
+        \renewcommand{\arraystretch}{1.4}
+        \begin{tabular}{@{}>{\raggedleft}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.62\textwidth}@{}}
+            \textbf{Previous lectures} & #3 \\
+            \textbf{Recent models} & #4 \\
+        \end{tabular}
+        \vfill
+    \end{frame}%
+}
+
+% Optional slides: a grey band with the word "Optional" on the left edge and
+% a light grey canvas, so they can be recognized and skipped at a glance.
+\newenvironment{optional}{%
+    \setbeamercolor{background canvas}{bg=drawgray_l}%
+    \setbeamertemplate{background}{%
+        \begin{tikzpicture}[remember picture, overlay]
+            \fill[drawgray!35] (current page.north west) rectangle ([xshift=0.45cm]current page.south west);
+            \node[rotate=90, font=\footnotesize\itshape, text=black!65] at ([xshift=0.225cm]current page.west) {Optional};
+        \end{tikzpicture}}%
+}{}

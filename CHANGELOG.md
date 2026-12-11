@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-11
+
+> [!note] Written by Claude (2026-12-11)
+
+- Modern transformers (NN and NNDS, shared source; PDFs not exported yet):
+  restructured into four parts, one per component of the pre-normalized
+  block (normalization, positions, MLP, attention). Each part opens with the
+  block figure with that component highlighted (`\partslide`, `\blockmap` in
+  `shared/style/content.tex`). The opening slide presents the block as a
+  template, with common choices per component. Attention is organized around
+  a prefill/decode time and memory table and a closing table with one row per
+  technique (KV cache, GQA, sliding window, online softmax). The online softmax
+  is rewritten as merging two chunks. New "One modern block" slide replaces
+  "From 2017 to today"; "Prefill and decode" and "The bottlenecks of
+  inference" are merged into the cost table and the KV cache slide.
+- New `optional` environment: grey band labelled "Optional" and a grey canvas.
+  Optional slides lose "(optional)" in their titles; ALiBi, load balancing,
+  MoE at inference, HBM vs SRAM and quantization moved off the main path.
+
 ## 2026-12-10
 
 > [!note] Written by Claude (2026-12-10)
