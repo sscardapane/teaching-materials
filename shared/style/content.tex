@@ -175,15 +175,20 @@
     \end{frame}%
 }
 
-% Optional slides (revised 2026-12-11): an "Optional" tag before the frame
-% title, set through the title template so it works in both course themes,
-% and a light grey canvas, so they can be recognized and skipped at a glance.
-\newcommand{\optionaltag}{%
-    \tikz[baseline=(t.base)]\node[fill=draworange, text=white, rounded corners=2pt,
-        inner xsep=4pt, inner ysep=2.5pt, font=\bfseries] (t) {Optional};\ }
+% Optional slides (revised 2026-12-11, second pass): "(optional)" after the
+% frame title, a light warm title bar and a frame of the same colour around the
+% page, on the usual white canvas. Set through beamer colours and templates so
+% it works in both course themes.
+\definecolor{optionalbar}{HTML}{E6DCCB}
+\definecolor{optionaltext}{HTML}{4A3F33}
 \newenvironment{optional}{%
-    \setbeamercolor{background canvas}{bg=drawgray_l}%
+    \setbeamercolor{frametitle}{fg=optionaltext, bg=optionalbar}%
+    \setbeamertemplate{background}{%
+        \begin{tikzpicture}[remember picture, overlay]
+            \draw[optionalbar, line width=10pt]
+                (current page.north west) rectangle (current page.south east);
+        \end{tikzpicture}}%
     \addtobeamertemplate{frametitle}{%
         \let\origoptionaltitle\insertframetitle
-        \def\insertframetitle{\optionaltag\origoptionaltitle}}{}%
+        \def\insertframetitle{\origoptionaltitle\ (optional)}}{}%
 }{}
