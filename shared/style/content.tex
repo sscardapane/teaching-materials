@@ -165,29 +165,25 @@
         \node[tflab, below=3pt] at (f.south) {ReLU, $4D$ hidden};
     \end{tikzpicture}%
 }
-% \partslide{title}{component}{in the previous lectures}{in recent models}
-\newcommand{\partslide}[4]{%
+% \partslide{title}{component}: the block alone, with one component in red.
+\newcommand{\partslide}[2]{%
     \begin{frame}{#1}
         \vfill
         \centering
-        \scalebox{0.9}{\blockmap{#2}}
-        \par\vspace{1.5em}
-        \renewcommand{\arraystretch}{1.4}
-        \begin{tabular}{@{}>{\raggedleft}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.62\textwidth}@{}}
-            \textbf{Previous lectures} & #3 \\
-            \textbf{Recent models} & #4 \\
-        \end{tabular}
+        \blockmap{#2}
         \vfill
     \end{frame}%
 }
 
-% Optional slides: a grey band with the word "Optional" on the left edge and
-% a light grey canvas, so they can be recognized and skipped at a glance.
+% Optional slides (revised 2026-12-11): an "Optional" tag before the frame
+% title, set through the title template so it works in both course themes,
+% and a light grey canvas, so they can be recognized and skipped at a glance.
+\newcommand{\optionaltag}{%
+    \tikz[baseline=(t.base)]\node[fill=draworange, text=white, rounded corners=2pt,
+        inner xsep=4pt, inner ysep=2.5pt, font=\bfseries] (t) {Optional};\ }
 \newenvironment{optional}{%
     \setbeamercolor{background canvas}{bg=drawgray_l}%
-    \setbeamertemplate{background}{%
-        \begin{tikzpicture}[remember picture, overlay]
-            \fill[drawgray!35] (current page.north west) rectangle ([xshift=0.45cm]current page.south west);
-            \node[rotate=90, font=\footnotesize\itshape, text=black!65] at ([xshift=0.225cm]current page.west) {Optional};
-        \end{tikzpicture}}%
+    \addtobeamertemplate{frametitle}{%
+        \let\origoptionaltitle\insertframetitle
+        \def\insertframetitle{\optionaltag\origoptionaltitle}}{}%
 }{}

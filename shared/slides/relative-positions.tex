@@ -2,7 +2,8 @@
 % transformers.tex at Simone's request; taught in the modern-transformers deck
 % (NN and NNDS). Reordered on 2026-12-02: RoPE and ALiBi in the main path,
 % NoPE, interleaving and the summary table marked optional.
-% 2026-12-11: ALiBi also optional, all of them in the optional environment.
+% 2026-12-11: ALiBi and NoPE in the main path; interleaving and the summary
+% table in the optional environment.
 
 \begin{frame}{Relative positional embeddings}
     \setlength{\parskip}{6pt}
@@ -148,8 +149,6 @@
 
 \end{frame}
 
-\begin{optional}
-
 \begin{frame}{Attention with linear biases (ALiBi)}
     \setlength{\parskip}{6pt}
 
@@ -237,6 +236,8 @@
         Kazemnejad et al. (2023), \textit{The impact of positional encoding on length generalization in transformers}, NeurIPS.}
 
 \end{frame}
+
+\begin{optional}
 
 \begin{frame}{Interleaving RoPE and NoPE}
     \setlength{\parskip}{6pt}

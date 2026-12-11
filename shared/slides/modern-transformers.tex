@@ -4,14 +4,17 @@
 % Restructured by Claude (2026-12-11) at Simone's request: four parts, one per
 % component of the pre-normalized block (\partslide), a prefill/decode cost
 % table for attention, and optional slides in the optional environment.
+% Revised 2026-12-11: part slides show only the block, RMSNorm slide, ALiBi
+% and NoPE in the main path, GQA and local/global layers optional, online
+% softmax before an optional FlashAttention section.
 
 
 \begin{frame}{A template for a modern block}
     \setlength{\parskip}{4pt}
 
-    Recent language models replace most components of the pre-normalized
-    block. There is no single modern block: each model combines a different
-    set of variants. The most common ones are:
+    Modern implementations of transformers introduce multiple variations in
+    the basic block for improving quality, speed, and scale; we focus on some
+    of the most important ones in the following.
 
     \centering
     \scalebox{0.75}{\blockmap{none}}
@@ -19,10 +22,10 @@
     \renewcommand{\arraystretch}{1.15}
     {\footnotesize
     \begin{tabular}{@{}>{\raggedright}p{0.15\textwidth}>{\raggedright}p{0.17\textwidth}>{\raggedright}p{0.4\textwidth}>{\raggedright\arraybackslash}p{0.2\textwidth}@{}}
-        \textbf{Component} & \textbf{Previous lectures} & \textbf{Common choices today} & \textbf{Why} \\
+        \textbf{Component} & \textbf{Base} & \textbf{Common choices today} & \textbf{Why} \\
         \hline
         Normalization & LayerNorm & RMSNorm, no biases & simpler, same quality \\
-        Positions & added once to $\vc{X}$ & RoPE in every attention layer & relative distances \\
+        Positions & added once to $\vc{X}$ & RoPE in every attention layer & extrapolates better \\
         MLP & ReLU, $4D$ hidden & SwiGLU, mixture of experts & capacity per FLOP \\
         Attention & full MHA & KV cache, GQA, windows, FlashAttention & inference cost \\
     \end{tabular}}
@@ -33,28 +36,27 @@
 
 \section{Normalization}
 
-\partslide{Normalization}{norm}{LayerNorm before attention and before the MLP}{RMSNorm, no biases}
+\partslide{Normalization}{norm}
 
-\begin{frame}{Pre-normalization and RMSNorm}
-    \setlength{\parskip}{6pt}
+\begin{frame}{RMSNorm}
+    \setlength{\parskip}{5pt}\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
 
-    \NNDSorNN{We have already seen both changes in the previous lectures:}{We have already seen pre-normalization in the last lecture. The second change replaces LayerNorm with RMSNorm:}
-    $$
-        \vc{H}'=\vc{X}+\operatorname{MHA}(\operatorname{RMSNorm}(\vc{X})) \,,
-        \qquad
-        \vc{H}=\vc{H}'+\operatorname{MLP}(\operatorname{RMSNorm}(\vc{H}')) \,.
-    $$\vspace{-2em}
-    \begin{itemize}
-        \setlength{\itemsep}{5pt}
-        \item \myalert{Pre-normalization}: the residual path carries $\vc{X}$
-              (and its gradient) unchanged through the stack, with an
-              additional normalization before the classifier.
-        \item \myalert{RMSNorm} instead of LayerNorm: \NNDSorNN{}{$\operatorname{RMSNorm}(\vc{z})=\boldsymbol{\gamma}\odot\vc{z}/\sqrt{\tfrac{1}{D}\sum_j z_j^2+\varepsilon}$, i.e., }we only divide by the
-              norm, without subtracting the mean (the previous linear layer
-              can learn it).
-    \end{itemize}
+    Most recent models replace LayerNorm with \myalert{RMSNorm}, which only
+    divides by the norm, without subtracting the mean:
+    \[
+        \operatorname{RMSNorm}(\vc{z})=\boldsymbol{\gamma}\odot\frac{\vc{z}}{\sqrt{\tfrac{1}{D}\sum_j z_j^2+\varepsilon}} \,.
+    \]
+    Centering is a linear map, $\vc{z}-\operatorname{mean}(\vc{z})\,\vc{1}=\vc{P}\vc{z}$
+    with $\vc{P}=\vc{I}-\frac{1}{D}\vc{1}\vc{1}^{\top}$. When the normalization
+    follows a linear layer, $\vc{P}$ can be folded into it:
+    \[
+        \operatorname{LN}(\vc{W}\vc{x}+\vc{b})=\operatorname{RMSNorm}(\vc{P}\vc{W}\vc{x}+\vc{P}\vc{b})+\boldsymbol{\beta} \,.
+    \]
+    The only nonlinear part of LayerNorm is the division by the norm, which
+    RMSNorm keeps. In practice, RMSNorm matches LayerNorm in accuracy and
+    reduces running time by 7--64\% across models.
 
-    \SlideSource{\href{https://arxiv.org/abs/2002.04745}{Xiong et al. (2020)}; \href{https://arxiv.org/abs/1910.07467}{Zhang and Sennrich (2019)}.}
+    \SlideSource{\href{https://arxiv.org/abs/1910.07467}{Zhang and Sennrich (2019)}, NeurIPS.}
 
 \end{frame}
 
@@ -92,13 +94,13 @@
 
 \section{Positional embeddings}
 
-\partslide{Positional embeddings}{pos}{sinusoidal or learned embeddings, added once to $\vc{X}$}{rotations of queries and keys in every attention layer (RoPE)}
+\partslide{Positional embeddings}{pos}
 
 \input{../../shared/slides/relative-positions.tex}
 
 \section{MLP blocks}
 
-\partslide{MLP blocks}{mlp}{two layers, ReLU or GELU, hidden size $4D$}{gated SwiGLU layers, often split into a mixture of experts}
+\partslide{MLP blocks}{mlp}
 
 \begin{frame}{The MLP: SwiGLU}
     \setlength{\parskip}{5pt}
@@ -228,12 +230,12 @@
     \end{columns}
 
     \medskip
-    For a single sequence, decoding only reads the active experts' weights
-    from GPU memory at each step, which is fast. With a large batch,
-    different tokens touch nearly all experts, so memory bandwidth and
-    cross-GPU communication become the bottleneck.
+    Large MoE models spread the experts over several GPUs (\myalert{expert
+    parallelism}): in every MoE layer, each token is sent to the GPUs holding
+    its $k$ experts and the outputs are sent back. This exchange, not the
+    FLOPs, often limits the speed.
 
-    \SlideSource{\href{https://arxiv.org/abs/2101.03961}{Fedus et al. (2022)}; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-AI, DeepSeek-V3 (2024)}.}
+    \SlideSource{\href{https://arxiv.org/abs/2006.16668}{Lepikhin et al., GShard (2021)}, ICLR; \href{https://arxiv.org/abs/2412.19437}{DeepSeek-AI, DeepSeek-V3 (2024)}.}
 
 \end{frame}
 
@@ -309,7 +311,7 @@
 
 \section{Attention and inference}
 
-\partslide{Attention}{attn}{softmax attention over all past tokens, $h$ key/value heads}{the same function, with a KV cache, fewer key/value heads, local windows and block-wise kernels}
+\partslide{Attention}{attn}
 
 \begin{frame}{The cost of attention: prefill and decode}
     \setlength{\parskip}{5pt}
@@ -327,7 +329,7 @@
         & \multicolumn{2}{c|}{\textbf{Prefill} ($T$ tokens)} & \multicolumn{2}{c}{\textbf{Decode} (token $t$)} \\
         & time & memory & time & memory \\
         \hline
-        Standard attention & $\mathcal{O}(TD^2+T^2D)$ & $\mathcal{O}(T^2)$ & $\mathcal{O}(tD^2+t^2D)$ & $\mathcal{O}(t^2)$ \\
+        Standard attention (naive) & $\mathcal{O}(TD^2+T^2D)$ & $\mathcal{O}(T^2)$ & $\mathcal{O}(tD^2+t^2D)$ & $\mathcal{O}(t^2)$ \\
     \end{tabular}
     \par\vspace{0.6em}
     \justifying
@@ -470,8 +472,6 @@
 
 \end{frame}
 
-\end{optional}
-
 \begin{frame}{Multi-query and grouped-query attention}
     \setlength{\parskip}{6pt}
 
@@ -522,8 +522,6 @@
 
 \end{frame}
 
-\begin{optional}
-
 \begin{frame}{Multi-head latent attention (MLA)}
     \setlength{\parskip}{4pt}
     \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
@@ -558,9 +556,9 @@
 \begin{frame}{Sliding-window attention}
     \setlength{\parskip}{6pt}
 
-    The previous variants reduce the size of each cached token. We can also
-    reduce the number of cached tokens: in \myalert{sliding-window attention},
-    each token only attends to the $w$ most recent tokens (itself included).
+    In \myalert{sliding-window attention}, each token only attends to the $w$
+    most recent tokens (itself included), which bounds the number of cached
+    tokens.
 
     \centering
     \input{../../shared/assets/images/transformers/sliding_window_masks.tex}
@@ -597,8 +595,6 @@
 
 \end{frame}
 
-\end{optional}
-
 \begin{frame}{Interleaving local and global layers}
     \setlength{\parskip}{6pt}
 
@@ -623,8 +619,6 @@
     \SlideSource{\href{https://arxiv.org/abs/2503.19786}{Gemma 3 (2025)}; \href{https://arxiv.org/abs/2508.10925}{OpenAI, gpt-oss model card (2025)}; \href{https://huggingface.co/thinkingmachines/Inkling-2-Small}{Thinking Machines, Inkling 2 Small (2026)}.}
 
 \end{frame}
-
-\begin{optional}
 
 \begin{frame}{Attention sinks in long contexts}
     \setlength{\parskip}{6pt}
@@ -677,81 +671,20 @@
 
 \end{optional}
 
-\begin{optional}
-
-\begin{frame}{GPU memory hierarchy: HBM versus SRAM}
-    \setlength{\parskip}{6pt}
-
-    In the last lecture, we saw that storing $\vc{A}\sim(T,T)$ alone takes
-    $69$\,GB at $T=32{,}768$. Even when it fits, standard attention writes
-    $\vc{S}=\qc{\vc{Q}}\kc{\vc{K}}^{\top}$ to main GPU memory, reads it back
-    for softmax, writes $\vc{A}$, and reads $\vc{A}$ again to multiply by
-    $\vcl{\vc{V}}$.
-
-    \begin{columns}[T,onlytextwidth]
-        \begin{column}{0.48\textwidth}
-            \begin{tcolorbox}[nndsorange,courseheight={mem-hier}{0.27\textheight}]\small
-                \textbf{\color{draworange}HBM (main GPU memory)}\par
-                Large ($40$-$80$\,GB on an A100/H100), relatively slow
-                ($\approx 1.5$-$2$\,TB/s on A100; $3.35$\,TB/s on H100).
-            \end{tcolorbox}
-        \end{column}
-        \begin{column}{0.48\textwidth}
-            \begin{tcolorbox}[nndsgreen,courseheight={mem-hier}{0.27\textheight}]\small
-                \textbf{\color{darkgreen}On-chip SRAM}\par
-                Tiny ($\approx 20$\,MB total on an A100), roughly $10\times$
-                faster ($\approx 19$\,TB/s).
-            \end{tcolorbox}
-        \end{column}
-    \end{columns}
-
-    \medskip
-    Standard attention is slow because of $\mathcal{O}(T^2)$ reads and writes
-    to HBM, not because of FLOPs.
-
-    \SlideSource{\href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS.}
-
-\end{frame}
-
-\end{optional}
-
-\begin{frame}{Attention block by block}
-    \setlength{\parskip}{4pt}
-
-    We split $\qc{\vc{Q}}$ into blocks of rows $\qc{\vc{Q}_i}$, and
-    $\kc{\vc{K}}$, $\vcl{\vc{V}}$ into blocks $\kc{\vc{K}_j}$,
-    $\vcl{\vc{V}_j}$, small enough to fit in SRAM. For each $i$, the scores
-    $\vc{S}_{ij}$ are computed and used on chip, then discarded:
-
-    \centering
-    \input{../../shared/assets/images/transformers/blockwise_attention.tex}
-    \par
-    \justifying
-
-    $\vc{S}$ and $\vc{A}$ never reach HBM: extra memory goes from
-    $\mathcal{O}(T^2)$ to $\mathcal{O}(T)$. This is \myalert{FlashAttention},
-    used by \pythoninline{F.scaled_dot_product_attention}. One problem is
-    left: the softmax of a row needs all $T$ scores, which arrive one block
-    at a time.
-
-    \SlideSource{\href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS; \href{https://arxiv.org/abs/2307.08691}{Dao, FlashAttention-2 (2023)}, ICLR.}
-
-\end{frame}
-
-\begin{frame}{Online softmax: attention in two chunks}
+\begin{frame}{Online softmax: attention in chunks}
     \setlength{\parskip}{5pt}
     \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
 
-    Take one query, and split its keys and values in two chunks $A$ and $B$.
-    For each chunk separately, we compute its maximum score, its sum of
-    exponentials and its unnormalized output:
+    The $\mathcal{O}(T^2)$ memory comes from storing all the scores before the
+    softmax. Take one query with scores $s_j$, and split its keys and values in
+    two chunks $A$ and $B$. For each chunk, we compute:
     \[
         m_A=\max_{j\in A}s_j \,, \qquad
         \ell_A=\sum_{j\in A}e^{s_j-m_A} \,, \qquad
         \vc{o}_A=\sum_{j\in A}e^{s_j-m_A}\vcl{\vc{v}_j} \,,
     \]
     and the same for $B$. With $m=\max(m_A,m_B)$, we have
-    $e^{s_j-m}=e^{m_A-m}\,e^{s_j-m_A}$ for every $j\in A$, so each chunk is
+    $e^{s_j-m}=e^{m_A-m}\,e^{s_j-m_A}$ for $j\in A$, so each chunk is
     rescaled by a single number:
     \[
         \ell=\eqnmarkbox[drawblue]{ra}{e^{m_A-m}}\,\ell_A+e^{m_B-m}\,\ell_B \,,
@@ -763,11 +696,11 @@
     \annotate[yshift=-0.6em]{below,right}{ra}{$\le 1$, corrects the old maximum}
     \vspace{0.5em}
 
-    The result is \myalert{exact}. With many chunks, we keep $(m,\ell,\vc{o})$
-    and merge one chunk at a time, for all the queries of $\qc{\vc{Q}_i}$ in
-    parallel: the $T\times T$ matrix is never stored.
+    The result is \myalert{exact}. With many chunks, each query keeps only
+    $(m,\ell,\vc{o})$ and merges one chunk at a time, discarding its scores:
+    extra memory goes from $\mathcal{O}(T^2)$ to $\mathcal{O}(T)$.
 
-    \SlideSource{\href{https://arxiv.org/abs/1805.02867}{Milakov and Gimelshein (2018)}; \href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS.}
+    \SlideSource{\href{https://arxiv.org/abs/1805.02867}{Milakov and Gimelshein (2018)}; \href{https://arxiv.org/abs/2112.05682}{Rabe and Staats (2021)}.}
 
 \end{frame}
 
@@ -784,7 +717,7 @@
         & \multicolumn{2}{c|}{\textbf{Prefill} ($T$ tokens)} & \multicolumn{2}{c}{\textbf{Decode} (token $t$)} \\
         & time & memory & time & memory \\
         \hline
-        Standard & $TD^2+T^2D$ & $T^2$ & $tD^2+t^2D$ & $t^2$ \\
+        Standard (naive) & $TD^2+T^2D$ & $T^2$ & $tD^2+t^2D$ & $t^2$ \\
         + KV cache & $TD^2+T^2D$ & $T^2$ & \myalert{$D^2+tD$} & \myalert{$tD$} (cache) \\
         + GQA & $TD^2+T^2D$ & $T^2$ & \myalert{$D^2+tDG/h$} & \myalert{$tDG/h$} \\
         + sliding window & \myalert{$TD^2+TwD$} & \myalert{$Tw$} & \myalert{$D^2+wDG/h$} & \myalert{$wDG/h$} \\
@@ -861,6 +794,68 @@
     total, the block has $12D^2+2D$ parameters (the $2D$ are the two gains).
 
 \end{frame}
+
+\section{FlashAttention (optional)}
+
+\begin{optional}
+
+\begin{frame}{GPU memory hierarchy: HBM versus SRAM}
+    \setlength{\parskip}{6pt}
+
+    In the last lecture, we saw that storing $\vc{A}\sim(T,T)$ alone takes
+    $69$\,GB at $T=32{,}768$. Even when it fits, standard attention writes
+    $\vc{S}=\qc{\vc{Q}}\kc{\vc{K}}^{\top}$ to main GPU memory, reads it back
+    for softmax, writes $\vc{A}$, and reads $\vc{A}$ again to multiply by
+    $\vcl{\vc{V}}$.
+
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsorange,courseheight={mem-hier}{0.27\textheight}]\small
+                \textbf{\color{draworange}HBM (main GPU memory)}\par
+                Large ($40$-$80$\,GB on an A100/H100), relatively slow
+                ($\approx 1.5$-$2$\,TB/s on A100; $3.35$\,TB/s on H100).
+            \end{tcolorbox}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsgreen,courseheight={mem-hier}{0.27\textheight}]\small
+                \textbf{\color{darkgreen}On-chip SRAM}\par
+                Tiny ($\approx 20$\,MB total on an A100), roughly $10\times$
+                faster ($\approx 19$\,TB/s).
+            \end{tcolorbox}
+        \end{column}
+    \end{columns}
+
+    \medskip
+    Standard attention is slow because of $\mathcal{O}(T^2)$ reads and writes
+    to HBM, not because of FLOPs.
+
+    \SlideSource{\href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS.}
+
+\end{frame}
+
+\begin{frame}{Attention block by block}
+    \setlength{\parskip}{4pt}
+
+    We split $\qc{\vc{Q}}$ into blocks of rows $\qc{\vc{Q}_i}$, and
+    $\kc{\vc{K}}$, $\vcl{\vc{V}}$ into blocks $\kc{\vc{K}_j}$,
+    $\vcl{\vc{V}_j}$, small enough to fit in SRAM. For each $i$, the scores
+    $\vc{S}_{ij}$ are computed and used on chip, then discarded:
+
+    \centering
+    \input{../../shared/assets/images/transformers/blockwise_attention.tex}
+    \par
+    \justifying
+
+    Each block of scores is merged into the running $(m,\ell,\vc{o})$ of its
+    queries with the online softmax, so $\vc{S}$ and $\vc{A}$ never reach
+    HBM. This is \myalert{FlashAttention}, used by
+    \pythoninline{F.scaled_dot_product_attention}.
+
+    \SlideSource{\href{https://arxiv.org/abs/2205.14135}{Dao et al., FlashAttention (2022)}, NeurIPS; \href{https://arxiv.org/abs/2307.08691}{Dao, FlashAttention-2 (2023)}, ICLR.}
+
+\end{frame}
+
+\end{optional}
 
 \section{Faster decoding (optional)}
 
