@@ -122,7 +122,8 @@
 \begin{frame}{Causal variant}
     \setlength{\parskip}{6pt}
 
-    A causal variant is obtained by masking all elements such that $t'>t$:
+    The layer becomes useful in its \textbf{causal} variant, obtained by
+    masking all elements such that $t'>t$:
 
     \vspace{1.5em}
     \[
@@ -135,7 +136,7 @@
 \end{frame}
 
 \begin{frame}{Recurrent formulation}
-    \setlength{\parskip}{6pt}
+    \setlength{\parskip}{4pt}
 
     We can rewrite the two \textit{memories} recursively as:
     \begin{gather*}
@@ -147,8 +148,8 @@
         \vc{S}_0=\vc{0} \,, \qquad \vc{z}_0=\vc{0} \,.
     \]
 
-    Together with the readout, this defines a \myalert{recurrent} layer.
-    We reset both memories for each new sequence. As in a fixed-width
+    With the readout, this defines a \myalert{recurrent} layer. The layer
+    is \myalert{stateful}: we reset both memories for each new sequence. As in a fixed-width
     convolution, the cost per token is constant in $t$. Unlike a KV cache,
     the state uses the same amount of memory at every step.
 
@@ -162,10 +163,10 @@
     without softmax and the two memories give the same result.
 
     \begin{python}[gobble=8,aboveskip=2pt,belowskip=2pt]
-        q, k = elu(q) + 1, elu(k) + 1               # phi(q), phi(k): (T, F)
-        A = torch.tril(q @ k.T)                     # parallel form: (T, T)
-        h_par = (A @ v) / A.sum(-1, keepdim=True)
-        S, z, h_rec = torch.zeros(F, Dv), torch.zeros(F), []
+        q, k = F.elu(q) + 1, F.elu(k) + 1           # phi(q), phi(k): (T, F)
+        M = torch.tril(q @ k.T)                     # parallel form: (T, T)
+        h_par = (M @ v) / M.sum(-1, keepdim=True)
+        S, z, h_rec = 0, 0, []                      # S: (F, Dv), z: (F)
         for t in range(T):                          # recurrent form
             S = S + torch.outer(k[t], v[t]); z = z + k[t]
             h_rec.append(q[t] @ S / (q[t] @ z))
@@ -253,13 +254,13 @@
 \end{frame}
 
 \begin{frame}[fragile]{The recurrent layer in code}
-    \setlength{\parskip}{5pt}
+    \setlength{\parskip}{2pt}
 
-    \begin{python}[gobble=8,aboveskip=2pt,belowskip=2pt]
+    \begin{python}[gobble=8,aboveskip=0pt,belowskip=0pt]
         class RNN(nn.Module):
             def __init__(self, D, E, O):
                 super().__init__()
-                linear = partial(nn.Linear, bias=False)
+                linear = partial(nn.Linear, bias=False)    # functools.partial
                 self.A, self.B = linear(E, E), linear(D, E)
                 self.C, self.W_skip = linear(E, O), linear(D, O)
             def forward(self, x):                          # x: (N, T, D)
@@ -271,7 +272,8 @@
                 return torch.stack(h, dim=1)               # (N, T, O)
     \end{python}
 
-    Only the batch is vectorized. \pythoninline{nn.RNN} returns the states $\vc{s}_t$.
+    Only the batch is vectorized. \pythoninline{nn.RNN} implements this
+    transition and returns the states $\vc{s}_t$.
 
 \end{frame}
 
@@ -314,7 +316,8 @@
 
     A vanilla RNN recomputes every state component at each step. If a token
     changes only a few features, a \textbf{gate} can preserve the others.
-    The \textbf{light gated recurrent unit} (Li-GRU) uses one such gate.
+    The simplest gated RNN, the \textbf{light gated recurrent unit}
+    (Li-GRU), uses one such gate.
 
     A fully connected layer with a sigmoid produces a mask in $[0,1]^E$
     \[
@@ -723,9 +726,9 @@
     and values as rows of $\vc{Q},\vc{K},\vc{V}$. The masked product now
     has size $L\times L$. With $\vc{S}$ and $\vc{z}$ from earlier chunks,
     \[
-        \vc{A}=\operatorname{tril}(\vc{Q}\vc{K}^\top)\,,\qquad
-        \vc{H}=\frac{{\color{drawblue}\vc{Q}\vc{S}}+\vc{A}\vc{V}}
-                         {{\color{drawblue}\vc{Q}\vc{z}}+\vc{A}\vc{1}}\,.
+        \vc{M}=\operatorname{tril}(\vc{Q}\vc{K}^\top)\,,\qquad
+        \vc{H}=\frac{{\color{drawblue}\vc{Q}\vc{S}}+\vc{M}\vc{V}}
+                         {{\color{drawblue}\vc{Q}\vc{z}}+\vc{M}\vc{1}}\,.
     \]
     We divide each row by its own denominator. The first term in each
     sum accounts for earlier chunks. The next chunk receives
@@ -747,7 +750,7 @@
     \[
         \vc{S}_2^\top\vc{k}_1 =
         \vcl{\vc{v}_1}+
-        \underbrace{(\vc{k}_2^\top\vc{k}_1)\,\vc{v}_2}_{\text{Interference from the second write}}\,.
+        \underbrace{(\vc{k}_2^\top\vc{k}_1)\,\vc{v}_2}_{\text{Interference}}\,.
     \]
     Orthogonal keys eliminate this interference. In $F$ dimensions we can
     have at most $F$ mutually orthogonal keys.
@@ -789,9 +792,10 @@
 \begin{frame}{Recurrent and full attention layers}
     \setlength{\parskip}{5pt}
 
-    The ratio counts recurrent layers per full attention layer.
+    The ratio counts recurrent layers per full attention layer
+    (Nemotron 3 Nano has 23 Mamba-2 and 6 attention layers).
     \begin{center}
-    \renewcommand{\arraystretch}{1.15}
+    \renewcommand{\arraystretch}{1.05}
     \small
     \begin{tabular}{@{}llc@{}}
         \textbf{Model} & \textbf{Recurrent layer} & \textbf{Ratio} \\
