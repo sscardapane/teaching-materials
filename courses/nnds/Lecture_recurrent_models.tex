@@ -83,17 +83,17 @@
 \begin{frame}{Kernel functions}
     \setlength{\parskip}{6pt}
 
-    Any non-negative $\alpha$ can be used as a similarity function. Many
-    \textbf{kernel functions} (the positive semi-definite similarities used,
+    For normalized attention we need $\alpha\geq 0$ and a positive sum of
+    weights for each query. Many \textbf{kernel functions} (the positive semi-definite similarities used,
     e.g., in support vector machines) can be written as a generalized dot
     product
     \[
         \alpha(\vc{x},\vc{y})=\phi(\vc{x})^{\top}\phi(\vc{y})
     \]
-    for some function $\phi:\mathbb{R}^{D_k}\rightarrow\mathbb{R}^{E}$
-    performing a feature expansion. For example, the polynomial kernel
-    $(1+\vc{x}^{\top}\vc{y})^d$ uses all monomials of its input up to degree
-    $d$. Others, such as the Gaussian kernel, need an infinite-dimensional
+    for some function $\phi:\mathbb{R}^{D_k}\rightarrow\mathbb{R}^{F}$
+    performing a feature expansion. For example, with even $d$, the polynomial
+    kernel $(1+\vc{x}^{\top}\vc{y})^d$ uses all monomials up to degree $d$.
+    Others, such as the Gaussian kernel, need an infinite-dimensional
     $\phi$, which can be approximated with random features. A
     \textbf{linearized attention} layer is
     obtained by using this $\alpha$ in the attention layer.
@@ -106,17 +106,14 @@
     Working out the calculation (see details in the book and in the paper; the
     key point is that $\phi(\qc{\vc{q}_t})$ does not depend on $t'$):
     \[
-        \vc{h}_t=\frac{\phi(\qc{\vc{q}_t})^{\top}\sum_{t'=1}^{T}\phi(\kc{\vc{k}_{t'}})\vcl{\vc{v}_{t'}}^{\top}}{\phi(\qc{\vc{q}_t})^{\top}\sum_{t'=1}^{T}\phi(\kc{\vc{k}_{t'}})} \,.
+        \vc{h}_t=\frac{\bigl(\sum_{t'=1}^{T}\phi(\kc{\vc{k}_{t'}})\vcl{\vc{v}_{t'}}^{\top}\bigr)^{\top}\phi(\qc{\vc{q}_t})}{\phi(\qc{\vc{q}_t})^{\top}\sum_{t'=1}^{T}\phi(\kc{\vc{k}_{t'}})} \,.
     \]
 
     This is the \textbf{linearized attention} layer. The two sums do not
     depend on $t$, so we compute them once and reuse them for every token.
-    Computing all outputs costs $\mathcal{O}(TED_v)$ instead of
-    $\mathcal{O}(T^2D_k)$, which is linear in the sequence length and
-    advantageous whenever $T$ is larger than $E$.
-
-    However, the usefulness of the layer becomes apparent if we focus on a
-    \textbf{causal} variant.
+    Given the features, computing all outputs costs $\mathcal{O}(TFD_v)$
+    instead of $\mathcal{O}(T^2(D_k+D_v))$ for dense attention.
+    For comparable key and value widths, this saves work when $T\gg F$.
 
 \end{frame}
 
@@ -129,11 +126,11 @@
 
     \vspace{1.5em}
     \[
-        \vc{h}_t=\frac{\phi(\qc{\vc{q}_t})^{\top}\eqnmarkbox[drawred]{mem}{\sum_{t'=1}^{\color{drawred}t}\phi(\kc{\vc{k}_{t'}})\vcl{\vc{v}_{t'}}^{\top}}}{\phi(\qc{\vc{q}_t})^{\top}\eqnmarkbox[drawgreen]{norm}{\sum_{t'=1}^{\color{drawred}t}\phi(\kc{\vc{k}_{t'}})}}
-        =\frac{\phi(\qc{\vc{q}_t})^{\top}\vc{S}_t}{\phi(\qc{\vc{q}_t})^{\top}\vc{z}_t}
+        \vc{h}_t=\frac{\bigl(\eqnmarkbox[drawred]{mem}{\sum_{t'=1}^{\color{drawred}t}\phi(\kc{\vc{k}_{t'}})\vcl{\vc{v}_{t'}}^{\top}}\bigr)^{\top}\phi(\qc{\vc{q}_t})}{\phi(\qc{\vc{q}_t})^{\top}\eqnmarkbox[drawgreen]{norm}{\sum_{t'=1}^{\color{drawred}t}\phi(\kc{\vc{k}_{t'}})}}
+        =\frac{\vc{S}_t^{\top}\phi(\qc{\vc{q}_t})}{\phi(\qc{\vc{q}_t})^{\top}\vc{z}_t}
     \]
-    \annotate[yshift=1em]{above,right}{mem}{Attention memory $\vc{S}_t\sim(E,D_v)$}
-    \annotate[yshift=-1em]{below,right}{norm}{Normalizer memory $\vc{z}_t\sim(E)$}
+    \annotate[yshift=1em]{above,right}{mem}{Attention memory $\vc{S}_t\sim(F,D_v)$}
+    \annotate[yshift=-1em]{below,right}{norm}{Normalizer memory $\vc{z}_t\sim(F)$}
 
 \end{frame}
 
@@ -150,78 +147,39 @@
         \vc{S}_0=\vc{0} \,, \qquad \vc{z}_0=\vc{0} \,.
     \]
 
-    These equations, together with the readout of the previous slide, provide
-    the complete \myalert{recurrent} variant of the layer.
-
-\end{frame}
-
-\begin{frame}{Properties of the layer}
-    \setlength{\parskip}{6pt}
-
-    \begin{itemize}
-        \setlength{\itemsep}{5pt}
-        \item Similarly to the implementation of batch normalization, this
-              layer is \myalert{stateful}: $\vc{S}_t$ and $\vc{z}_t$ change for
-              every token processed, and they are reinitialized at the end of
-              the sequence.
-        \item The update step has constant-time complexity, similarly to a
-              convolutional layer, and the memory does not grow with $t$
-              (unlike a KV cache).
-        \item Can we implement this layer in parallel?
-    \end{itemize}
-
-    We call any layer of this form a \myalert{recurrent} layer.
+    Together with the readout, this defines a \myalert{recurrent} layer.
+    We reset both memories for each new sequence. As in a fixed-width
+    convolution, the cost per token is constant in $t$. Unlike a KV cache,
+    the state uses the same amount of memory at every step.
 
 \end{frame}
 
 \begin{frame}[fragile]{Two ways of computing the layer}
     \setlength{\parskip}{5pt}
 
-    With $\phi(x)=\operatorname{elu}(x)+1$ (Katharopoulos et al.), we can
-    compute the causal layer as a masked attention without softmax, or with the
-    two memories:
+    Can we compute all outputs in parallel? With
+    $\phi(x)=\operatorname{elu}(x)+1$ (Katharopoulos et al.), masked attention
+    without softmax and the two memories give the same result.
 
     \begin{python}[gobble=8,aboveskip=2pt,belowskip=2pt]
-        q, k = F.elu(q) + 1, F.elu(k) + 1           # phi(q), phi(k): (T, E)
+        q, k = elu(q) + 1, elu(k) + 1               # phi(q), phi(k): (T, F)
         A = torch.tril(q @ k.T)                     # parallel form: (T, T)
         h_par = (A @ v) / A.sum(-1, keepdim=True)
-        S, z, h_rec = torch.zeros(E, Dv), torch.zeros(E), []
+        S, z, h_rec = torch.zeros(F, Dv), torch.zeros(F), []
         for t in range(T):                          # recurrent form
             S = S + torch.outer(k[t], v[t]); z = z + k[t]
             h_rec.append(q[t] @ S / (q[t] @ z))
         torch.allclose(h_par, torch.stack(h_rec), atol=1e-5)   # True
     \end{python}
 
-    The parallel form costs $\mathcal{O}(T^2)$ like attention, while the
-    recurrent form is linear in $T$ but runs one token at a time. We will see
-    how to get the best of both.
+    The masked product costs $\mathcal{O}(T^2)$. The loop costs
+    $\mathcal{O}(T)$ but processes one token at a time. We can also apply
+    the masked product to short chunks and pass the memories between them.
 
 \end{frame}
 
 \section{Recurrent layers}
 \subsection{General formulation}
-
-\begin{frame}{General properties}
-    \setlength{\parskip}{6pt}
-
-    To provide a general definition, let us abstract away some key properties:
-
-    \begin{enumerate}
-        \setlength{\itemsep}{5pt}
-        \item First, we need a fixed-size \textbf{state} which encodes all
-              useful information up to the current element in the sequence. We
-              denote it generically as $\vc{s}_t$, and from now on we assume it
-              is a vector.
-        \item Second, we need a \textbf{transition function} (recurrence) that
-              updates the state vector based on the previous value and the
-              value of the current token, which we denote as
-              $f(\vc{s}_{t-1},\vc{x}_t)$.
-        \item Third, we need a \textbf{readout function} to compute the output
-              for the $t$-th element of the sequence. We denote it as
-              $g(\vc{s}_t,\vc{x}_t)$.
-    \end{enumerate}
-
-\end{frame}
 
 \begin{whiteframe}{Recurrent layers}
 
@@ -237,16 +195,18 @@
 \begin{frame}{General formulation}
     \setlength{\parskip}{6pt}
 
-    Based on the previous definition, given a sequence of tokens
-    $\vc{x}_1,\vc{x}_2,\ldots$, a recurrent layer can be written as:
+    For a sequence $\vc{x}_1,\ldots,\vc{x}_T$, a fixed-size \textbf{state}
+    summarizes the prefix seen so far. We first consider a vector state.
     \begin{gather*}
         \vc{s}_t=f(\vc{s}_{t-1},\vc{x}_t) \\
         \vc{h}_t=g(\vc{s}_t,\vc{x}_t)
     \end{gather*}
-    where $\vc{s}_0=\vc{0}$. The size of the state vector,
-    $\vc{s}_t\sim(E)$, and the size of the output vector,
-    $\vc{h}_t\sim(O)$, are hyper-parameters. We call $f$ the
-    \textbf{state transition} function and $g$ the \textbf{readout} function.
+    Starting from $\vc{s}_0=\vc{0}$, the \textbf{transition} $f$ updates
+    the previous state using the current token. The \textbf{readout} $g$
+    computes the output from the new state and the same token.
+
+    The state width $E$ and output width $O$ are hyperparameters,
+    with $\vc{s}_t\sim(E)$ and $\vc{h}_t\sim(O)$.
 
     \myalert{Recurrent neural networks} (RNNs) are built by stacking multiple
     layers of this form.
@@ -281,11 +241,11 @@
     fully-connected layers as transition and readout functions:
     \begin{gather*}
         f(\vc{s}_{t-1},\vc{x}_t)=\phi(\vc{A}\vc{s}_{t-1}+\vc{B}\vc{x}_t) \\
-        g(\vc{s}_t,\vc{x}_t)=\vc{C}\vc{s}_t+\vc{D}\vc{x}_t
+        g(\vc{s}_t,\vc{x}_t)=\vc{C}\vc{s}_t+\vc{W}_{\mathrm{skip}}\vc{x}_t
     \end{gather*}
 
     The layer has four trainable matrices $\vc{A}\sim(E,E)$,
-    $\vc{B}\sim(E,D)$, $\vc{C}\sim(O,E)$, and $\vc{D}\sim(O,D)$, where $D$ is
+    $\vc{B}\sim(E,D)$, $\vc{C}\sim(O,E)$, and $\vc{W}_{\mathrm{skip}}\sim(O,D)$, where $D$ is
     the input dimensionality (the size of each token). This is known generally
     as \textit{the} recurrent layer, or vanilla recurrent layer, or Elman
     recurrent network.
@@ -299,20 +259,19 @@
         class RNN(nn.Module):
             def __init__(self, D, E, O):
                 super().__init__()
-                self.A, self.B = nn.Linear(E, E, bias=False), nn.Linear(D, E)
-                self.C, self.D = nn.Linear(E, O), nn.Linear(D, O, bias=False)
-            def forward(self, x):                          # x: (B, T, D)
-                s = x.new_zeros(x.shape[0], self.A.in_features)    # s_0 = 0, (B, E)
+                linear = partial(nn.Linear, bias=False)
+                self.A, self.B = linear(E, E), linear(D, E)
+                self.C, self.W_skip = linear(E, O), linear(D, O)
+            def forward(self, x):                          # x: (N, T, D)
+                s = x.new_zeros(x.shape[0], self.A.in_features)    # s_0 = 0, (N, E)
                 h = []
                 for t in range(x.shape[1]):                # one step per token
                     s = torch.tanh(self.A(s) + self.B(x[:, t]))
-                    h.append(self.C(s) + self.D(x[:, t]))
-                return torch.stack(h, dim=1)               # (B, T, O)
+                    h.append(self.C(s) + self.W_skip(x[:, t]))
+                return torch.stack(h, dim=1)               # (N, T, O)
     \end{python}
 
-    We can vectorize over the batch, but not over $t$. PyTorch's
-    \pythoninline{nn.RNN} implements the same transition and returns the
-    states $\vc{s}_t$.
+    Only the batch is vectorized. \pythoninline{nn.RNN} returns the states $\vc{s}_t$.
 
 \end{frame}
 
@@ -323,14 +282,12 @@
 
     \begin{itemize}
         \setlength{\itemsep}{5pt}
-        \item The computation cannot be parallelized and it must be executed
-              with a for-loop operation. Even on recent GPUs with customized
-              kernels, this is computationally expensive compared to other
-              types of layers.
-        \item The gradient computation requires to back-propagate through all
-              transition functions (\textbf{backpropagation through time},
-              BPTT), which might create instabilities due to the non-linearity
-              (see the full computation in the book).
+        \item Each state depends on the preceding one, so even optimized GPU
+              kernels have to evaluate the transitions in sequence. We can
+              still process independent examples in parallel.
+        \item In \textbf{backpropagation through time} (BPTT), the gradient
+              passes through a product of transition Jacobians. Over many
+              steps, it can vanish or explode (see the derivation in the book).
     \end{itemize}
 
     For these reasons, they fell out of favour compared to alternative
@@ -352,29 +309,14 @@
 
 \subsection{Gated recurrent layers}
 
-\begin{frame}{Gated recurrent layers}
-    \setlength{\parskip}{6pt}
-
-    One issue of RNNs is that the entire state gets overwritten at each
-    transition. However, for many sequences, only a few elements of these
-    transitions are important and we may prefer to sparsify the transition
-    step. This can be controlled by the introduction of so-called
-    \textbf{gate} elements.
-
-    We consider the simplest form of gated RNN, called \textbf{light gated
-    recurrent unit} (Li-GRU), having a single gate.
-
-    \SlideSource{\href{https://arxiv.org/abs/1803.10225}{Ravanelli et al., Light gated recurrent units for speech recognition (2018)}, IEEE TETCI.}
-
-\end{frame}
-
 \begin{frame}{What is a gate?}
-    \setlength{\parskip}{6pt}
+    \setlength{\parskip}{5pt}
 
-    A gating function is a layer that outputs values in the range $[0,1]$
-    that can be used to ``mask'' the input. As an example, a gate over the
-    state can be obtained by a fully-connected layer with a sigmoid activation
-    function:
+    A vanilla RNN recomputes every state component at each step. If a token
+    changes only a few features, a \textbf{gate} can preserve the others.
+    The \textbf{light gated recurrent unit} (Li-GRU) uses one such gate.
+
+    A fully connected layer with a sigmoid produces a mask in $[0,1]^E$
     \[
         \gamma(\vc{s}_{t-1},\vc{x}_t)=\sigma\left(\vc{V}\vc{s}_{t-1}+\vc{U}\vc{x}_t\right)
     \]
@@ -382,6 +324,8 @@
     If $\gamma_i\approx 0$, the $i$-th feature of the state should be kept
     untouched, while if $\gamma_i\approx 1$, we should propagate its updated
     value as output.
+
+    \SlideSource{\href{https://arxiv.org/abs/1803.10225}{Ravanelli et al., Light gated recurrent units for speech recognition (2018)}, IEEE TETCI.}
 
 \end{frame}
 
@@ -425,7 +369,7 @@
     Suppose we remove the nonlinearity in the transition function:
     \begin{gather*}
         f(\vc{s}_{t-1},\vc{x}_t)=\vc{A}\vc{s}_{t-1}+\vc{B}\vc{x}_t \\
-        g(\vc{s}_t,\vc{x}_t)=\vc{C}\vc{s}_t+\vc{D}\vc{x}_t
+        g(\vc{s}_t,\vc{x}_t)=\vc{C}\vc{s}_t+\vc{W}_{\mathrm{skip}}\vc{x}_t
     \end{gather*}
 
     We call this a \textbf{state space model} (improperly, as every RNN is an
@@ -439,7 +383,7 @@
 
 \end{frame}
 
-\begin{frame}{An historical note}
+\begin{frame}{A historical note}
     \setlength{\parskip}{6pt}
 
     Interest in structured SSMs started in 2020 with HiPPO
@@ -464,11 +408,9 @@
         \vc{s}_t=\sum_{t'=1}^{t}\vc{A}^{t-t'}\vc{B}\vc{x}_{t'} \,.
     \]
 
-    We can exploit this equation in two ways: as a convolution, or as a
-    parallel scan. Stacking all coefficients into a rank-3 tensor $K$, all
-    states are a single 1D convolution between
-    $\vc{X}\sim(T,D)$ and a filter as long as the sequence (a \textit{long}
-    convolution):
+    We can use a parallel scan or a long convolution. We pad $\vc{X}\sim(T,D)$ on the left with $T-1$ zeros.
+    For \texttt{Conv1D} (cross-correlation), the rank-3 filter stores
+    the matrices in reverse lag order
     \[
         K=\operatorname{stack}\left(\vc{A}^{T-1}\vc{B},\ldots,\vc{A}\vc{B},\vc{B}\right) \,, \qquad
         \vc{S}=\operatorname{Conv1D}(\vc{X},K) \,.
@@ -598,7 +540,7 @@
     \[
         \eqnmarkbox[drawred]{ns}{\vc{P}^{-1}\vc{s}_t}=\sum_{t'=1}^{t}\Lambda^{t-t'}\eqnmarkbox[drawgreen]{nb}{\vc{P}^{-1}\vc{B}}\vc{x}_{t'}
         \qquad\qquad
-        \vc{h}_t=\eqnmarkbox[drawblue]{nc}{\vc{C}\vc{P}}\vc{P}^{-1}\vc{s}_t+\vc{D}\vc{x}_t
+        \vc{h}_t=\eqnmarkbox[drawblue]{nc}{\vc{C}\vc{P}}\vc{P}^{-1}\vc{s}_t+\vc{W}_{\mathrm{skip}}\vc{x}_t
     \]
     \annotate[yshift=-0.6em]{below,left}{ns}{New state vector $\bar{\vc{s}}_t$}
     \annotate[yshift=-0.6em]{below,right}{nb}{New input-state matrix $\bar{\vc{B}}$}
@@ -612,11 +554,11 @@
     Putting everything together:
     \begin{gather*}
         \bar{\vc{s}}_t=\Lambda\bar{\vc{s}}_{t-1}+\bar{\vc{B}}\vc{x}_t \\
-        \vc{h}_t=\bar{\vc{C}}\bar{\vc{s}}_t+\vc{D}\vc{x}_t
+        \vc{h}_t=\bar{\vc{C}}\bar{\vc{s}}_t+\vc{W}_{\mathrm{skip}}\vc{x}_t
     \end{gather*}
     Hence, we can directly train $\Lambda=\operatorname{diag}(\vc{\lambda})$
     with $\vc{\lambda}\sim(E)$, $\bar{\vc{B}}\sim(E,D)$,
-    $\bar{\vc{C}}\sim(O,E)$ and $\vc{D}\sim(O,D)$. In the parallel scan, the
+    $\bar{\vc{C}}\sim(O,E)$ and $\vc{W}_{\mathrm{skip}}\sim(O,D)$. In the parallel scan, the
     product of two $(E,E)$ matrices becomes an elementwise product of two
     vectors, which costs $\mathcal{O}(E)$.
 
@@ -635,37 +577,36 @@
 \begin{frame}{Linear attention layers are SSMs}
     \setlength{\parskip}{6pt}
 
-    Despite their differences, all the models we saw are connected. For
-    example, consider a linearized attention layer where we ignore the
-    denominator:
+    Linear attention uses a matrix state again, $\vc{S}_t\sim(F,D_v)$.
+    Omitting the normalizer gives
     \begin{gather*}
         \vc{S}_t=\vc{S}_{t-1}+\phi(\kc{\vc{k}_t})\vcl{\vc{v}_t}^{\top} \\
-        \vc{h}_t=\phi(\qc{\vc{q}_t})^{\top}\vc{S}_t
+        \vc{h}_t=\vc{S}_t^\top\phi(\qc{\vc{q}_t})
     \end{gather*}
 
-    This has the form of an SSM layer, except that some matrices (e.g.,
-    $\vc{C}=\phi(\qc{\vc{q}_t})^{\top}$) are not fixed, but they depend on the
-    specific input token. This has inspired another class of SSM layers whose
-    matrices are not constrained to be time-invariant, which have been called
-    \textbf{selective} SSMs.
+    Each column is an SSM with identity transition, input vector
+    $\phi(\kc{\vc{k}_t})$ and readout row $\phi(\qc{\vc{q}_t})^\top$.
+    The input and readout matrices depend on the token. SSMs with
+    input-dependent parameters are called \textbf{selective} SSMs.
 
 \end{frame}
 
 \begin{frame}{The Mamba block}
     \setlength{\parskip}{6pt}
 
-    We consider the Mamba layer, which introduced the idea of selective SSMs.
-    The core idea is to make some of the matrices of the SSM token-dependent:
-    \begin{gather*}
-        \vc{s}_t=A(\vc{x}_t)\vc{s}_{t-1}+B(\vc{x}_t)\vc{x}_t \\
-        \vc{h}_t=C(\vc{x}_t)\vc{s}_t+\vc{D}\vc{x}_t
-    \end{gather*}
-    where $B(\bullet)$ and $C(\bullet)$ are linear projections of their input
-    tokens, and $A(\bullet)$ is diagonal with entries in $(0,1)$, computed
-    from a learned decay and a token-dependent step size. To make this
-    feasible, the layer is applied to each channel of the input independently,
-    so that all matrices of the SSM can be represented with a single vector of
-    values.
+    Mamba applies a selective SSM independently to each channel. For
+    channel $d$, the state $\vc{s}_{t,d}$ has $E$ components
+    \begin{align*}
+        \vc{s}_{t,d}&=\bar{\vc{A}}_{t,d}\vc{s}_{t-1,d}+
+                      \bar{\vc{B}}_{t,d}\,x_{t,d} \\
+        h_{t,d}&=\vc{C}_t^\top\vc{s}_{t,d}+w_{\rm skip,d}\,x_{t,d}\,.
+    \end{align*}
+    Linear projections of $\vc{x}_t$ give the vectors $\vc{B}_t$ and
+    $\vc{C}_t$. A positive, token-dependent step size $\Delta_{t,d}$
+    scales the input, $\bar{\vc{B}}_{t,d}=\Delta_{t,d}\vc{B}_t$ in the
+    implementation. For a learned negative diagonal $\vc{A}_d$,
+    $\bar{\vc{A}}_{t,d}=\exp(\Delta_{t,d}\vc{A}_d)$ has diagonal entries in
+    $(0,1)$.
 
     \SlideSource{\href{https://arxiv.org/abs/2312.00752}{Gu and Dao, Mamba: Linear-time sequence modeling with selective state spaces (2024)}, COLM.}
 
@@ -676,7 +617,7 @@
 
     Because the matrices change with every token, the layer loses the
     convolutional view (there is no fixed filter $K$). The parallel scan still
-    works, since $\star$ only needs a different diagonal $A(\vc{x}_t)$ at every
+    works, since $\star$ only needs a different diagonal $\bar{\vc{A}}_{t,d}$ at every
     step, but the states are large ($E$ values for each of the $D$ channels).
     Mamba uses a hardware-aware scan which keeps them in the fast memory of
     the GPU instead of writing all of them to main memory.
@@ -695,16 +636,193 @@
         \centering
         \hspace{2em}\includegraphics[height=0.68\textheight]{images/recurrent/mamba.pdf}
         \caption{Mamba block (residual connections around the block and
-            normalization are not shown). $\sigma$ is the sigmoid function.}
+            normalization are not shown). $\sigma$ is the SiLU function, $x\mapsto x\,\mathrm{sigmoid}(x)$.}
     \end{figure}
 
 \end{whiteframe}
+
+\section{Modern linear recurrences}
+\subsection{Matrix states}
+
+\begin{frame}{Forgetting in a matrix state}
+    \setlength{\parskip}{4pt}
+
+    For one head, $\vc{q}_t,\vc{k}_t\sim(F)$ denote the features after
+    projection. With $\vc{S}_t\sim(F,D_v)$ and no normalizer,
+    \[
+        \vc{S}_t={\color{drawblue}\vc{G}_t}\odot\vc{S}_{t-1}
+            +\kc{\vc{k}_t}\vcl{\vc{v}_t}^{\top}\,,\qquad
+        \vc{h}_t=\vc{S}_t^\top\qc{\vc{q}_t}\,.
+    \]
+    \begin{center}
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabular}{@{}lll@{}}
+        \textbf{Model} & \textbf{Entry} $G_{t,ij}$ & \textbf{What decays?} \\
+        \hline
+        Linear attention & $1$ & Nothing \\
+        RetNet & $\gamma$ & Entire head at a fixed rate \\
+        Mamba-2 & $\alpha_t$ & Entire head at a token-dependent rate \\
+        Gated linear attention & $\alpha_{t,i}$ & Each row at its own rate
+    \end{tabular}
+    \end{center}
+    \href{https://proceedings.iclr.cc/paper_files/paper/2026/hash/8abd2043b71a074278d5f687947bff9c-Abstract-Conference.html}{\textbf{Mamba-3}} uses complex states and multiple inputs and outputs per head.
+
+    \SlideSource{\href{https://arxiv.org/abs/2307.08621}{Sun et al., RetNet (2023)}; \href{https://arxiv.org/abs/2405.21060}{Dao and Gu, Mamba-2 (2024)}; \href{https://arxiv.org/abs/2312.06635}{Yang et al., GLA (2024)}.}
+\end{frame}
+
+\begin{frame}{Updating a value with the delta rule}
+    \setlength{\parskip}{6pt}
+
+    Suppose we write two values for the same unit key $\vc{k}$. Starting
+    from zero, additive linear attention returns $\vc{v}_1+\vc{v}_2$
+    when we query $\vc{k}$. What if the second value corrects the first?
+
+    \begin{tcolorbox}[nndsblue]
+        \textbf{DeltaNet} predicts the value at the current key and writes
+        a fraction $\beta_t$ of the prediction error
+        \[
+            \vc{S}_t=\vc{S}_{t-1}+\beta_t\kc{\vc{k}_t}
+            \bigl(\vcl{\vc{v}_t}-\vc{S}_{t-1}^{\top}\kc{\vc{k}_t}\bigr)^\top\,.
+        \]
+    \end{tcolorbox}
+
+    This is one gradient step on $\tfrac12\|\vc{S}^\top\vc{k}_t-\vc{v}_t\|^2$
+    with respect to $\vc{S}$. For $\|\vc{k}_t\|=1$ and $\beta_t=1$, the
+    new prediction is exactly $\vc{v}_t$.
+
+    \SlideSource{\href{https://arxiv.org/abs/2102.11174}{Schlag et al., Linear transformers are secretly fast weight programmers (2021)}; \href{https://arxiv.org/abs/2406.06484}{Yang et al., DeltaNet (2024)}.}
+\end{frame}
+
+\begin{frame}{Gating the delta rule}
+    \setlength{\parskip}{6pt}
+
+    A correction along $\vc{k}_t$ leaves predictions at orthogonal keys
+    unchanged. To forget older associations, we first decay the state.
+    \begin{align*}
+        \widetilde{\vc{S}}_t &= {\color{drawblue}\vc{G}_t}\odot\vc{S}_{t-1} \\
+        \vc{S}_t &= \widetilde{\vc{S}}_t+\beta_t\kc{\vc{k}_t}
+        \bigl(\vcl{\vc{v}_t}-\widetilde{\vc{S}}_t^\top\kc{\vc{k}_t}\bigr)^\top
+    \end{align*}
+
+    \begin{itemize}
+        \setlength{\itemsep}{4pt}
+        \item \textbf{Gated DeltaNet} uses a single $\alpha_t$ per head.
+              For $\alpha_t\approx 0$, the head forgets almost everything.
+        \item \textbf{Kimi Delta Attention} (KDA) uses a separate
+              $\alpha_{t,i}$ for each row $i$. One row can retain its
+              contents while another is cleared.
+    \end{itemize}
+
+    \SlideSource{\href{https://arxiv.org/abs/2412.06464}{Yang et al., Gated Delta Networks (2025)}; \href{https://arxiv.org/abs/2510.26692}{Moonshot AI, Kimi Linear (2025)}.}
+\end{frame}
+
+\begin{frame}{Training on chunks of tokens}
+    \setlength{\parskip}{5pt}
+
+    In the linear attention code, we stack $L$ consecutive queries, keys
+    and values as rows of $\vc{Q},\vc{K},\vc{V}$. The masked product now
+    has size $L\times L$. With $\vc{S}$ and $\vc{z}$ from earlier chunks,
+    \[
+        \vc{A}=\operatorname{tril}(\vc{Q}\vc{K}^\top)\,,\qquad
+        \vc{H}=\frac{{\color{drawblue}\vc{Q}\vc{S}}+\vc{A}\vc{V}}
+                         {{\color{drawblue}\vc{Q}\vc{z}}+\vc{A}\vc{1}}\,.
+    \]
+    We divide each row by its own denominator. The first term in each
+    sum accounts for earlier chunks. The next chunk receives
+    \[
+        \vc{S}'=\vc{S}+\vc{K}^\top\vc{V}\,,\qquad
+        \vc{z}'=\vc{z}+\vc{K}^\top\vc{1}\,.
+    \]
+    We process the $L$ rows in parallel. For fixed $L$ and feature widths,
+    total work grows linearly with $T$.
+
+    \SlideSource{\href{https://arxiv.org/abs/2307.08621}{Sun et al., RetNet (2023)}; \href{https://arxiv.org/abs/2406.06484}{Yang et al., Parallelizing linear transformers with the delta rule (2024)}.}
+\end{frame}
+
+\begin{frame}{How many associations can we recall?}
+    \setlength{\parskip}{6pt}
+
+    Suppose $\vc{k}_1$ and $\vc{k}_2$ are unit vectors. After two additive
+    writes from zero, querying the first key gives
+    \[
+        \vc{S}_2^\top\vc{k}_1 =
+        \vcl{\vc{v}_1}+
+        \underbrace{(\vc{k}_2^\top\vc{k}_1)\,\vc{v}_2}_{\text{Interference from the second write}}\,.
+    \]
+    Orthogonal keys eliminate this interference. In $F$ dimensions we can
+    have at most $F$ mutually orthogonal keys.
+
+    \begin{tcolorbox}[nndsorange]
+        \textbf{Copying an arbitrary sequence.} With $b$ bits of state
+        we can distinguish at most $2^b$ prefixes. Even for binary tokens,
+        copying every possible length-$T$ prefix exactly requires $b\geq T$.
+    \end{tcolorbox}
+
+    \SlideSource{\href{https://arxiv.org/abs/2312.04927}{Arora et al., Zoology (2024)}; \href{https://arxiv.org/abs/2402.01032}{Jelassi et al., Repeat after me (2024)}.}
+\end{frame}
+
+\section{Hybrid models}
+\subsection{Combining recurrence and attention}
+
+\begin{frame}{How much of the KV cache do we need?}
+    \setlength{\parskip}{6pt}
+
+    A full attention layer can query individual past tokens. Its output
+    enters the residual stream, so subsequent recurrent layers can use the
+    retrieved value. In Jamba, one attention layer every eight layers gave
+    similar results to one every four on the benchmarks in Table~4.
+
+    \begin{tcolorbox}[nndsgreen]
+        \textbf{Three recurrent layers per attention layer.}
+        With 32 layers and the same KV dimensions and precision as
+        Llama~3 8B, only eight layers cache keys and values. At $128$K
+        tokens, one sequence needs
+        \[
+            \frac{8}{32}\times 17.2\,\text{GB}=4.3\,\text{GB}
+        \]
+        for the KV cache, plus the fixed-size states of 24 recurrent layers.
+    \end{tcolorbox}
+
+    \SlideSource{\href{https://arxiv.org/abs/2403.19887}{Lieber et al., Jamba (2024), Table 4}; \href{https://arxiv.org/abs/2407.21783}{Grattafiori et al., Llama 3 (2024)}.}
+\end{frame}
+
+\begin{frame}{Recurrent and full attention layers}
+    \setlength{\parskip}{5pt}
+
+    The ratio counts recurrent layers per full attention layer.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.15}
+    \small
+    \begin{tabular}{@{}llc@{}}
+        \textbf{Model} & \textbf{Recurrent layer} & \textbf{Ratio} \\
+        \hline
+        \href{https://arxiv.org/abs/2403.19887}{Jamba} & Mamba & $7:1$ \\
+        \href{https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16}{Nemotron 3 Nano} & Mamba-2 & $23:6$ \\
+        \href{https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct}{Qwen3-Next}, \href{https://huggingface.co/Qwen/Qwen3.5-27B}{3.5} and \href{https://huggingface.co/Qwen/Qwen3.6-27B}{3.6} & Gated DeltaNet & $3:1$ \\
+        \href{https://arxiv.org/abs/2510.26692}{Kimi Linear} & KDA & $3:1$ \\
+        \href{https://huggingface.co/inclusionAI/Ling-2.5-1T}{Ling 2.5-1T} & Lightning Attention & $7:1$ \\
+        \href{https://huggingface.co/MiniMaxAI/MiniMax-Text-01/blob/main/config.json}{MiniMax-Text-01} & Lightning Attention & $7:1$ \\
+        \href{https://huggingface.co/MiniMaxAI/MiniMax-M2/blob/main/config.json}{MiniMax-M2} & None & Full attention only
+    \end{tabular}
+    \end{center}
+
+    \href{https://huggingface.co/Qwen/Qwen3.8-Flash-Next}{\textbf{Qwen3.8-Flash-Next}} pairs three Gated DeltaNet layers with one
+    \textbf{sparse} attention layer.
+
+    \SlideSource{\href{https://arxiv.org/abs/2501.08313}{MiniMax et al., MiniMax-01 (2025)}. Model names link to the papers, model cards or configurations.}
+\end{frame}
 
 \begin{frame}{Further readings}
     \setlength{\parskip}{6pt}
 
     \begin{itemize}
         \item \textbf{Chapter 13} of the book.
+        \item \href{https://arxiv.org/abs/2405.21060}{Dao and Gu, \textit{Transformers are SSMs} (2024)} connects
+              structured matrices to attention and Mamba-2.
+        \item \href{https://arxiv.org/abs/2406.06484}{Yang et al., \textit{Parallelizing linear transformers with the delta rule} (2024)}
+              derives the chunkwise algorithm for DeltaNet.
+        \item \href{https://arxiv.org/abs/2510.26692}{Moonshot AI, \textit{Kimi Linear} (2025)} compares hybrid models
+              on retrieval, reasoning and long-context tasks.
     \end{itemize}
 
 \end{frame}
