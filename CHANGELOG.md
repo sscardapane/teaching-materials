@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-14
+
+> [!note] Written by Claude (2026-12-14)
+
+- PT06 Vision transformers: solutions released (`RELEASED` now includes every
+  lab); `PT06_Vision_transformers_solutions.ipynb` and its HTML preview
+  generated, and linked from the notebooks README.
+
 ## 2026-12-11
 
 > [!note] Written by Claude (2026-12-11)

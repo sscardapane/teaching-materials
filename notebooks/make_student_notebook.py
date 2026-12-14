@@ -32,8 +32,8 @@ LABS = [
 ]
 # Solutions are published after the lab has taken place. On November 20, 2026:
 # NNDS held PT01, PT02, PT04 and PT05 (the two parts of the old PT04), NN held PT03.
-# PT06 (added December 2, 2026) has not taken place yet.
-RELEASED = set(LABS) - {"PT06_Vision_transformers"}
+# PT06 (added December 2, 2026) was released on December 14, 2026.
+RELEASED = set(LABS)
 COLAB = "https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/"
 
 

@@ -29,6 +29,7 @@ taken place (see `RELEASED` in `make_student_notebook.py`).
 | PT05 · lab | [Open in Colab](https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/PT05_Training_deeper_networks.ipynb) | [Download](https://raw.githubusercontent.com/sscardapane/teaching-materials/main/notebooks/PT05_Training_deeper_networks.ipynb) |
 | PT05 · solutions | [Open in Colab](https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/PT05_Training_deeper_networks_solutions.ipynb) | [Download](https://raw.githubusercontent.com/sscardapane/teaching-materials/main/notebooks/PT05_Training_deeper_networks_solutions.ipynb) |
 | PT06 · lab | [Open in Colab](https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/PT06_Vision_transformers.ipynb) | [Download](https://raw.githubusercontent.com/sscardapane/teaching-materials/main/notebooks/PT06_Vision_transformers.ipynb) |
+| PT06 · solutions | [Open in Colab](https://colab.research.google.com/github/sscardapane/teaching-materials/blob/main/notebooks/PT06_Vision_transformers_solutions.ipynb) | [Download](https://raw.githubusercontent.com/sscardapane/teaching-materials/main/notebooks/PT06_Vision_transformers_solutions.ipynb) |
 
 ## Lab format (November 2026 redesign)
 
