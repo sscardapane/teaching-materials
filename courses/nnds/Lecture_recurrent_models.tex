@@ -47,9 +47,7 @@
               efficient at handling \textit{long-range} dependencies.
         \item \myalert{Transformers} handle long-range dependencies, but their
               complexity is quadratic in $T$, and the KV cache grows linearly
-              in $T$ (for Llama~3 8B, $17$\,GB for one sequence of $128$K
-              tokens). Sliding windows bound the cache by dropping all but the
-              last $w$ tokens.
+              in $T$.
     \end{enumerate}
 
     \begin{tcolorbox}[nndsgreen]
@@ -148,9 +146,9 @@
         \vc{S}_0=\vc{0} \,, \qquad \vc{z}_0=\vc{0} \,.
     \]
 
-    With the readout, this defines a \myalert{recurrent} layer. The layer
-    is \myalert{stateful}: we reset both memories for each new sequence. As in a fixed-width
-    convolution, the cost per token is constant in $t$. Unlike a KV cache,
+    This is an example of a \myalert{recurrent} layer. The layer
+    is \myalert{stateful} (and we need to reset both memories for each new sequence). As in a fixed-width
+    convolution, the cost per token is constant in $t$. Unlike a KV cache, however,
     the state uses the same amount of memory at every step.
 
 \end{frame}
@@ -162,6 +160,7 @@
     $\phi(x)=\operatorname{elu}(x)+1$ (Katharopoulos et al.), masked attention
     without softmax and the two memories give the same result.
 
+    \vspace{1em}
     \begin{python}[gobble=8,aboveskip=2pt,belowskip=2pt]
         q, k = F.elu(q) + 1, F.elu(k) + 1           # phi(q), phi(k): (T, F)
         M = torch.tril(q @ k.T)                     # parallel form: (T, T)
@@ -197,7 +196,7 @@
     \setlength{\parskip}{6pt}
 
     For a sequence $\vc{x}_1,\ldots,\vc{x}_T$, a fixed-size \textbf{state}
-    summarizes the prefix seen so far. We first consider a vector state.
+    summarizes the prefix seen so far. We consider a vector state for simplicity in this section.
     \begin{gather*}
         \vc{s}_t=f(\vc{s}_{t-1},\vc{x}_t) \\
         \vc{h}_t=g(\vc{s}_t,\vc{x}_t)
@@ -287,8 +286,7 @@
         \item Each state depends on the preceding one, so even optimized GPU
               kernels have to evaluate the transitions in sequence. We can
               still process independent examples in parallel.
-        \item In \textbf{backpropagation through time} (BPTT), the gradient
-              passes through a product of transition Jacobians. Over many
+        \item In the backward pass (called \textbf{backpropagation through time}, or BPTT, in this context), the gradient has a Jacobian term of each time step. Over many
               steps, it can vanish or explode (see the derivation in the book).
     \end{itemize}
 
@@ -413,7 +411,7 @@
 
     We can use a parallel scan or a long convolution. We pad $\vc{X}\sim(T,D)$ on the left with $T-1$ zeros.
     For \texttt{Conv1D} (cross-correlation), the rank-3 filter stores
-    the matrices in reverse lag order
+    the matrices in reverse lag order:
     \[
         K=\operatorname{stack}\left(\vc{A}^{T-1}\vc{B},\ldots,\vc{A}\vc{B},\vc{B}\right) \,, \qquad
         \vc{S}=\operatorname{Conv1D}(\vc{X},K) \,.
@@ -581,7 +579,7 @@
     \setlength{\parskip}{6pt}
 
     Linear attention uses a matrix state again, $\vc{S}_t\sim(F,D_v)$.
-    Omitting the normalizer gives
+    Omitting the normalizer gives:
     \begin{gather*}
         \vc{S}_t=\vc{S}_{t-1}+\phi(\kc{\vc{k}_t})\vcl{\vc{v}_t}^{\top} \\
         \vc{h}_t=\vc{S}_t^\top\phi(\qc{\vc{q}_t})
@@ -598,7 +596,7 @@
     \setlength{\parskip}{6pt}
 
     Mamba applies a selective SSM independently to each channel. For
-    channel $d$, the state $\vc{s}_{t,d}$ has $E$ components
+    channel $d$, the state $\vc{s}_{t,d}$ has $E$ components:
     \begin{align*}
         \vc{s}_{t,d}&=\bar{\vc{A}}_{t,d}\vc{s}_{t-1,d}+
                       \bar{\vc{B}}_{t,d}\,x_{t,d} \\
