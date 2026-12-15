@@ -287,7 +287,7 @@
               kernels have to evaluate the transitions in sequence. We can
               still process independent examples in parallel.
         \item In the backward pass (called \textbf{backpropagation through time}, or BPTT, in this context), the gradient has a Jacobian term of each time step. Over many
-              steps, it can vanish or explode (see the derivation in the book).
+              steps, it can vanish or explode.
     \end{itemize}
 
     For these reasons, they fell out of favour compared to alternative
@@ -306,6 +306,93 @@
     \end{figure}
 
 \end{whiteframe}
+
+\subsection{Vanishing and exploding gradients}
+
+\begin{frame}{The gradient is a product of Jacobians}
+    \setlength{\parskip}{3pt}
+
+    Consider a stack of $L$ layers, $\vc{h}_\ell=f_\ell(\vc{h}_{\ell-1})$.
+    By the chain rule, the Jacobian of the output with respect to the input
+    is the product of the Jacobians of the layers:
+    \[
+        \frac{\partial\vc{h}_L}{\partial\vc{h}_0}=
+        \frac{\partial\vc{h}_L}{\partial\vc{h}_{L-1}}\cdots
+        \frac{\partial\vc{h}_1}{\partial\vc{h}_0}\,.
+    \]
+    In the backward pass, the gradient reaching $\vc{h}_0$ is multiplied by
+    all these (transposed) Jacobians. For a fully connected layer
+    $f(\vc{h})=\phi(\vc{W}\vc{h})$, each Jacobian has two factors:
+    \[
+        \frac{\partial f(\vc{h})}{\partial\vc{h}}=
+        \underbrace{\operatorname{diag}\bigl(\phi'(\vc{W}\vc{h})\bigr)}_{\text{activation}}\,
+        \underbrace{\vc{W}}_{\text{weights}}\,.
+    \]
+    The activation factor is the diagonal Jacobian of the automatic
+    differentiation lecture, with norm $\max|\phi'|$. Hence
+    $\|\partial\vc{h}_L/\partial\vc{h}_0\|\le
+    \prod_\ell\max|\phi'|\,\|\vc{W}_\ell\|$.
+
+\end{frame}
+
+\begin{frame}{Vanishing and exploding gradients}
+    \setlength{\parskip}{5pt}
+
+    If every factor shrinks (or stretches) a vector by about the same
+    $\rho$, the gradient reaching the first layers scales as $\rho^L$:
+    it \myalert{vanishes} for $\rho<1$ and \myalert{explodes} for $\rho>1$.
+
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsblue]
+                \textbf{Activation factor}\par\smallskip
+                Sigmoid: $\sigma'=\sigma(1-\sigma)\le\frac14$. Tanh:
+                $\tanh'\le1$. Both are close to $0$ when the unit saturates.
+                ReLU: $\phi'\in\{0,1\}$, so active units pass the gradient
+                unchanged.
+            \end{tcolorbox}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{tcolorbox}[nndsred]
+                \textbf{Weight factor}\par\smallskip
+                He initialization sets the scale at the first step, and
+                normalization keeps it. A residual block has Jacobian
+                $\vc{I}+\partial f/\partial\vc{h}$.
+            \end{tcolorbox}
+        \end{column}
+    \end{columns}
+
+    Exploding gradients are also handled by \textbf{gradient clipping}: if
+    $\|\vc{g}\|>c$, we rescale the gradient to $c\,\vc{g}/\|\vc{g}\|$
+    (\pythoninline{torch.nn.utils.clip_grad_norm_}).
+
+\end{frame}
+
+\begin{frame}{Why it is worse in recurrent layers}
+    \setlength{\parskip}{3pt}
+
+    In the vanilla recurrent layer, the Jacobian between two states is
+    \[
+        \frac{\partial\vc{s}_t}{\partial\vc{s}_k}=\prod_{i=k+1}^{t}
+        \operatorname{diag}\bigl(\phi'(\vc{A}\vc{s}_{i-1}+\vc{B}\vc{x}_i)\bigr)\,\vc{A}\,.
+    \]
+    \begin{itemize}
+        \setlength{\itemsep}{1pt}
+        \item The \textbf{same matrix} $\vc{A}$ appears $t-k$ times. Without the
+              activation, the product is $\vc{A}^{t-k}$, which follows the
+              powers of the eigenvalues of $\vc{A}$.
+        \item The number of factors is the \textbf{distance between two tokens},
+              thousands of steps instead of tens of layers.
+        \item With $\tanh$, the gradient vanishes if $\|\vc{A}\|<1$, and it can
+              explode only if $\|\vc{A}\|>1$.
+    \end{itemize}
+    Distant tokens give almost no signal to the loss at token $t$. A gate
+    that copies a feature of the state keeps its Jacobian entry at $1$, as
+    in a residual connection.
+
+    \SlideSource{\href{https://ieeexplore.ieee.org/document/279181}{Bengio et al., Learning long-term dependencies with gradient descent is difficult (1994)}, IEEE TNN; \href{https://arxiv.org/abs/1211.5063}{Pascanu et al., On the difficulty of training recurrent neural networks (2013)}, ICML.}
+
+\end{frame}
 
 \subsection{Gated recurrent layers}
 
@@ -648,15 +735,19 @@
 \begin{frame}{Forgetting in a matrix state}
     \setlength{\parskip}{4pt}
 
-    For one head, $\vc{q}_t,\vc{k}_t\sim(F)$ denote the features after
-    projection. With $\vc{S}_t\sim(F,D_v)$ and no normalizer,
+    Linear attention adds every $\kc{\vc{k}_t}\vcl{\vc{v}_t}^\top$ to a
+    matrix state and never forgets. Mamba forgets with the decay
+    $\bar{\vc{A}}_{t,d}$, on a vector state per channel. Combining the two,
+    a decay $\vc{G}_t$ multiplies the matrix state $\vc{S}_t\sim(F,D_v)$
+    before each write. For one head, with $\vc{q}_t,\vc{k}_t\sim(F)$ the
+    features after projection and no normalizer,
     \[
         \vc{S}_t={\color{drawblue}\vc{G}_t}\odot\vc{S}_{t-1}
             +\kc{\vc{k}_t}\vcl{\vc{v}_t}^{\top}\,,\qquad
         \vc{h}_t=\vc{S}_t^\top\qc{\vc{q}_t}\,.
     \]
     \begin{center}
-    \renewcommand{\arraystretch}{1.12}
+    \renewcommand{\arraystretch}{1.0}
     \begin{tabular}{@{}lll@{}}
         \textbf{Model} & \textbf{Entry} $G_{t,ij}$ & \textbf{What decays?} \\
         \hline

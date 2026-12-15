@@ -4,6 +4,13 @@
 
 > [!note] Written by Claude (2026-12-15)
 
+- NNDS recurrent models: new subsection *Vanishing and exploding gradients*
+  after BPTT (the gradient as a product of Jacobians; activation and weight
+  factors, residual Jacobian, gradient clipping; why recurrences are worse,
+  with Bengio et al. 1994 and Pascanu et al. 2013). The *Issues* slide drops
+  the pointer to the book. *Forgetting in a matrix state* opens by relating
+  linear attention (no forgetting) and Mamba (decay on a vector state).
+  Source only; the PDF is not exported.
 - New self-evaluation quiz `Quiz_7_transformers` (15 questions: eight
   multiple choice, five numeric, one shape, one code) for the lecture
   *Attention and the transformer*: from convolutions to non-local weights, the
