@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-15
+
+> [!note] Written by Claude (2026-12-15)
+
+- New self-evaluation quiz `Quiz_7_transformers` (15 questions: eight
+  multiple choice, five numeric, one shape, one code) for the lecture
+  *Attention and the transformer*: from convolutions to non-local weights, the
+  √D scaling, cross-attention shapes, the causal mask, queries/keys/values,
+  the block, permutation equivariance, sinusoidal embeddings and shifts,
+  parameter and memory counts, cost, ViT tokens, practical models, and a NumPy
+  causal self-attention layer. Explanations link to the exported PDF pages.
+
 ## 2026-12-14
 
 > [!note] Written by Claude (2026-12-14)
