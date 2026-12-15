@@ -10,7 +10,8 @@
   with Bengio et al. 1994 and Pascanu et al. 2013). The *Issues* slide drops
   the pointer to the book. *Forgetting in a matrix state* opens by relating
   linear attention (no forgetting) and Mamba (decay on a vector state).
-  Source only; the PDF is not exported.
+  Exported (with Simone's final fixes) to `pdf/nnds/Lecture_recurrent_models.pdf`,
+  53 pages.
 - New self-evaluation quiz `Quiz_7_transformers` (15 questions: eight
   multiple choice, five numeric, one shape, one code) for the lecture
   *Attention and the transformer*: from convolutions to non-local weights, the
