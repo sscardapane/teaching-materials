@@ -9,8 +9,11 @@
   *Attention and the transformer*: from convolutions to non-local weights, the
   √D scaling, cross-attention shapes, the causal mask, queries/keys/values,
   the block, permutation equivariance, sinusoidal embeddings and shifts,
-  parameter and memory counts, cost, ViT tokens, practical models, and a NumPy
+  parameter counts, one row of causal attention, cost, ViT tokens, practical models, and a NumPy
   causal self-attention layer. Explanations link to the exported PDF pages.
+- Quiz 7 revised after review: no Bahdanau or linear associative memory
+  options; question 11 (attention memory in GB) replaced by one row of causal
+  attention (new id `7-q11b`).
 
 ## 2026-12-14
 
