@@ -354,7 +354,7 @@
         \end{column}
         \begin{column}{0.48\textwidth}
             \begin{tcolorbox}[nndsred]
-                \textbf{Weight factor}\par\smallskip
+                \textbf{Mitigations}\par\smallskip
                 He initialization sets the scale at the first step, and
                 normalization keeps it. A residual block has Jacobian
                 $\vc{I}+\partial f/\partial\vc{h}$.
@@ -386,9 +386,7 @@
         \item With $\tanh$, the gradient vanishes if $\|\vc{A}\|<1$, and it can
               explode only if $\|\vc{A}\|>1$.
     \end{itemize}
-    Distant tokens give almost no signal to the loss at token $t$. A gate
-    that copies a feature of the state keeps its Jacobian entry at $1$, as
-    in a residual connection.
+    Distant tokens give almost no signal to the loss at token $t$.
 
     \SlideSource{\href{https://ieeexplore.ieee.org/document/279181}{Bengio et al., Learning long-term dependencies with gradient descent is difficult (1994)}, IEEE TNN; \href{https://arxiv.org/abs/1211.5063}{Pascanu et al., On the difficulty of training recurrent neural networks (2013)}, ICML.}
 
