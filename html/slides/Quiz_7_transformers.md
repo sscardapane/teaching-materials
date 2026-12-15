@@ -57,7 +57,7 @@ const options = [
   { text: String.raw`A continuous convolution needs more parameters for longer sequences.` },
   { text: String.raw`In a non-local network, the weight depends on the content of the two tokens.`, correct: true },
   { text: String.raw`Stacking enough convolutions makes the weights depend on the content of the tokens.` },
-  { text: String.raw`In Bahdanau attention, $\alpha_{t,i}=1/T'$ recovers average pooling of the encoder outputs.`, correct: true },
+  { text: String.raw`A non-local network can relate two distant tokens within a single layer.`, correct: true },
 ]
 </script>
 
@@ -68,7 +68,7 @@ Which statements are true?
 <QuizChoice id="7-q1" :options="options" multiple :columns="2">
 <template #explanation>
 
-A convolution stores one $D\times D$ matrix per offset. A continuous convolution computes it with a small network $g(t'-t)$, so its parameters do not depend on $T$. Stacking layers grows the receptive field, but the weights still depend only on the offsets. See [From pooling to attention](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=4), [Beyond locality](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=8), [Continuous convolutions](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=10) and [Non-local networks](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=11).
+A convolution stores one $D\times D$ matrix per offset. A continuous convolution computes it with a small network $g(t'-t)$, so its parameters do not depend on $T$. Stacking layers grows the receptive field, but the weights still depend only on the offsets. A non-local network sums over all $T$ tokens, wherever they are. See [Beyond locality](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=8), [Continuous convolutions](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=10) and [Non-local networks](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=11).
 
 </template>
 </QuizChoice>
@@ -162,7 +162,7 @@ const options = [
   { text: String.raw`Hard attention has a gradient of zero almost everywhere.`, correct: true },
   { text: String.raw`With different $\mathbf{W}_q$ and $\mathbf{W}_k$, the score of $t$ on $t'$ always equals the score of $t'$ on $t$.` },
   { text: String.raw`$\text{softmax}(\mathbf{X}\mathbf{K}^\top)\mathbf{V}$ with trainable $\mathbf{K},\mathbf{V}$ is a two-layer MLP with a softmax activation.`, correct: true },
-  { text: String.raw`Without the softmax, a linear associative memory retrieves any of $M\gg D$ pairs exactly.` },
+  { text: String.raw`Hard attention can be trained by gradient descent as well as soft attention.` },
   { text: String.raw`In self-attention, every token writes one (key, value) pair and reads with its query.`, correct: true },
 ]
 </script>
@@ -174,7 +174,7 @@ Which statements are true?
 <QuizChoice id="7-q5" :options="options" multiple :columns="2">
 <template #explanation>
 
-The softmax replaces the argmax of hard attention with a blend of all values. With separate projections, $\mathbf{q}_t^\top\mathbf{k}_{t'}$ and $\mathbf{q}_{t'}^\top\mathbf{k}_t$ differ in general. In $\mathbf{H}=\mathbf{X}\mathbf{S}$, every read adds interference from the other pairs, which degrades quickly once $M$ exceeds $D$. See [Queries, keys and values](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=16), [The dictionary analogy](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=19) and [Trainable keys and values](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=21).
+The softmax replaces the argmax of hard attention with a blend of all values. With separate projections, $\mathbf{q}_t^\top\mathbf{k}_{t'}$ and $\mathbf{q}_{t'}^\top\mathbf{k}_t$ differ in general. Small changes to the scores leave the argmax unchanged, so hard attention gives no gradient to train on. See [Queries, keys and values](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=16), [The dictionary analogy](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=19), [Hard attention as a dictionary](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=20) and [Trainable keys and values](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=21).
 
 </template>
 </QuizChoice>
@@ -326,14 +326,14 @@ layout: full
 import BeamerFrame from '../components/BeamerFrame.vue'
 </script>
 
-<BeamerFrame title="11 · Memory of the attention matrices  ★★">
+<BeamerFrame title="11 · One row of causal attention  ★★">
 
-A layer has $16$ heads and processes one sequence of $T=8{,}192$ tokens in 16-bit numbers. How much memory, **in GB** ($10^9$ bytes), do its attention matrices take if we store them all?
+In a causal self-attention layer with $D_v=1$, token $t=2$ has scaled scores $\mathbf{q}_2^\top\mathbf{k}_{t'}/\sqrt{D_k}$ equal to $\ln2$, $0$, $\ln5$ and $10$ for $t'=0,1,2,3$. The values are $v_0=4$, $v_1=8$, $v_2=0$ and $v_3=100$. What is the output $h_2$?
 
-<QuizInput id="7-q11" kind="number" :expected="2.147483648" :tolerance="0.02" solution="$\approx2.15$ GB">
+<QuizInput id="7-q11b" kind="number" :expected="2" :tolerance="0.001" solution="$2$">
 <template #explanation>
 
-Each head stores $T^2$ weights of $2$ bytes: $16\cdot8192^2\cdot2\approx2.15\cdot10^9$ bytes, for one layer and one sequence. Doubling $T$ multiplies this by $4$. See [Memory considerations](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=59).
+The mask removes token $3$, whatever its score. The exponentials of the other scores are $2$, $1$ and $5$, so the attention weights are $\frac{2}{8}$, $\frac{1}{8}$ and $\frac{5}{8}$, and $h_2=\frac{2\cdot4+1\cdot8+5\cdot0}{8}=2$. See [Choosing the weighting function](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=14), [Queries, keys and values](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=16) and [Causal self-attention](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_transformers.pdf#page=22).
 
 </template>
 </QuizInput>
@@ -504,7 +504,7 @@ const items = [
   { id: '7-q8', title: 'The hands of the clock', stars: 2, slide: 10 },
   { id: '7-q9', title: 'Shifts as rotations', stars: 3, slide: 11 },
   { id: '7-q10', title: 'Counting parameters', stars: 2, slide: 12 },
-  { id: '7-q11', title: 'Memory of the attention matrices', stars: 2, slide: 13 },
+  { id: '7-q11b', title: 'One row of causal attention', stars: 2, slide: 13 },
   { id: '7-q12', title: 'Computational cost', stars: 2, slide: 14 },
   { id: '7-q13', title: 'Tokens of a ViT', stars: 1, slide: 15 },
   { id: '7-q14', title: 'Transformers in practice', stars: 1, slide: 16 },
