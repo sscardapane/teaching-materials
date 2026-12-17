@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-17
+
+> [!note] Written by Claude (2026-12-17)
+
+- Modern transformers: new section *Prefill and decode* right after the
+  template slide (prompt and generated rows through one block, only the last
+  row predicts the next token; the cost of one layer on $t$ tokens drawn on the
+  matrix shapes, $\mathcal{O}(tD^2+t^2D)$; the KV cache bringing a decode step
+  to $\mathcal{O}(D^2+tD)$, linear in $t$). The old prefill/decode table slide
+  is folded in; the MoE slides now refer to decode steps. Exported to
+  `pdf/nn/NN2627_Modern_transformers.pdf` (63 pages) and
+  `pdf/nnds/Lecture_modern_transformers.pdf` (54 pages).
+
 ## 2026-12-15
 
 > [!note] Written by Claude (2026-12-15)
