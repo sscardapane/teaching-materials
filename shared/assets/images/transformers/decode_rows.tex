@@ -1,0 +1,47 @@
+% Written by Claude (2026-12-17) from Simone's blackboard picture: the input
+% rows (prompt and generated tokens) go through one block, and only the last
+% output row predicts the next token. Set \def\decodemode{cache} before
+% \input to draw the KV-cache version (only the last row is computed; keys and
+% values of the past rows come from the cache); any other value draws the
+% full pass.
+\begin{tikzpicture}[x=1cm, y=1cm,
+        drrow/.style={draw=drawgray, minimum width=2.0cm, minimum height=0.3cm, inner sep=0pt},
+        drp/.style={drrow, fill=drawblue_l},
+        drg/.style={drrow, fill=drawgreen_l},
+        drout/.style={drrow, fill=drawgray_l},
+        drlast/.style={drrow, fill=drawred_l!40, draw=drawred, line width=1.2pt},
+        drfade/.style={opacity=0.25, text opacity=0.4},
+        drbrace/.style={decorate, decoration={brace, amplitude=4pt}, drawgray, line width=0.6pt},
+    ]
+    \ifdefstring{\decodemode}{cache}{\tikzset{drpast/.style={drfade}}}{\tikzset{drpast/.style={}}}
+    % Input rows: 4 prompt tokens, 2 generated tokens (the last one is new).
+    \foreach \i in {1,...,4} {\node[drp, drpast] (in\i) at (0,-0.34*\i) {};}
+    \node[drg, drpast] (in5) at (0,-0.34*5) {};
+    \node[drg] (in6) at (0,-0.34*6) {};
+    \node[font=\scriptsize, anchor=west] at (in6.east) {$\vc{x}_t$};
+    \draw[drbrace] ([xshift=-3pt]in4.south west) -- ([xshift=-3pt]in1.north west)
+        node[midway, left=5pt, font=\scriptsize, align=right] {prompt\\($T$ tokens)};
+    \draw[drbrace] ([xshift=-3pt]in6.south west) -- ([xshift=-3pt]in5.north west)
+        node[midway, left=5pt, font=\scriptsize, align=right] {generated};
+    % The block.
+    \node[tfblk, minimum width=3.0cm, minimum height=2.04cm, align=center] (blk) at (3.6,-0.34*3.5)
+        {Block\\[2pt]\scriptsize norms, MLP: each row\\\scriptsize attention: across rows};
+    \draw[tfarr] ([xshift=0.35cm]in3.east |- blk.west) -- (blk.west);
+    % Output rows.
+    \ifdefstring{\decodemode}{cache}{%
+        \foreach \i in {1,...,5} {\node[drrow, draw=drawgray!40, dashed] (out\i) at (7.2,-0.34*\i) {};}
+        \node[font=\scriptsize, text=black!50, fill=white, inner sep=1pt] at (7.2,-0.34*3) {not computed};
+    }{%
+        \foreach \i in {1,...,5} {\node[drout] (out\i) at (7.2,-0.34*\i) {};}
+    }
+    \node[drlast] (out6) at (7.2,-0.34*6) {};
+    \draw[tfarr] (blk.east) -- ([xshift=-0.15cm]out3.west |- blk.east);
+    \draw[tfarr] (out6.east) -- ++(0.6,0) node[right, font=\scriptsize, align=left] {next token\\$z_{t+1}$};
+    % The cache.
+    \ifdefstring{\decodemode}{cache}{%
+        \node[tfnorm, minimum width=3.0cm, minimum height=0.6cm, font=\scriptsize, align=center] (kv) at (3.6,0.75)
+            {KV cache: $\kc{\vc{k}_1},\ldots,\kc{\vc{k}_{t-1}}$, $\vcl{\vc{v}_1},\ldots,\vcl{\vc{v}_{t-1}}$};
+        \draw[tfarr] ([xshift=-0.5cm]kv.south) -- ([xshift=-0.5cm]blk.north) node[midway, left, font=\scriptsize, text=black!60] {read};
+        \draw[tfarr] ([xshift=0.5cm]blk.north) -- ([xshift=0.5cm]kv.south) node[midway, right, font=\scriptsize, text=black!60] {append $\kc{\vc{k}_t}$, $\vcl{\vc{v}_t}$};
+    }{}
+\end{tikzpicture}

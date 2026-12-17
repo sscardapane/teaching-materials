@@ -1,0 +1,41 @@
+% Written by Claude (2026-12-17): the three matrix products of one layer on t
+% tokens, drawn to their shapes (t rows, D columns), with their cost.
+\begin{tikzpicture}[x=1cm, y=1cm,
+        lcm/.style={draw=drawgray, inner sep=0pt, font=\scriptsize},
+        lcop/.style={font=\small},
+        lcdim/.style={font=\scriptsize, text=black!60},
+        lccost/.style={font=\small, anchor=west},
+        lcname/.style={font=\small, anchor=east, align=right},
+    ]
+    \def\lct{0.9}\def\lcd{0.55}
+    % \lcmat{x}{y top}{width}{height}{fill}{label}{rows}{cols}
+    \def\lcmat#1#2#3#4#5#6#7#8{%
+        \node[lcm, fill=#5, minimum width=#3cm, minimum height=#4cm, anchor=north west] (m) at (#1,#2) {#6};
+        \node[lcdim, left=1pt] at (m.west) {$#7$};
+        \node[lcdim, above=-1pt] at (m.north) {$#8$};
+    }
+    % Row 1: projections and MLP.
+    \node[lcname] at (-0.3,-0.45) {projections, MLP};
+    \lcmat{0.2}{0}{\lcd}{\lct}{drawblue_l}{$\vc{X}$}{t}{D}
+    \node[lcop] at (1.3,-0.45) {$\times$};
+    \lcmat{1.85}{-0.175}{\lcd}{\lcd}{drawgray_l}{$\vc{W}$}{D}{D}
+    \node[lcop] at (3.35,-0.45) {$=$};
+    \lcmat{3.9}{0}{\lcd}{\lct}{drawblue_l}{}{t}{D}
+    \node[lccost] at (5.4,-0.45) {$t$ rows $\times$ $D^2$ each: $\mathcal{O}(tD^2)$};
+    % Row 2: scores.
+    \node[lcname] at (-0.3,-1.85) {scores};
+    \lcmat{0.2}{-1.4}{\lcd}{\lct}{qcolor!20}{$\qc{\vc{Q}}$}{t}{D}
+    \node[lcop] at (1.3,-1.85) {$\times$};
+    \lcmat{1.85}{-1.575}{\lct}{\lcd}{kcolor!20}{$\kc{\vc{K}}^\top$}{D}{t}
+    \node[lcop] at (3.35,-1.85) {$=$};
+    \lcmat{3.9}{-1.4}{\lct}{\lct}{drawred_l!40}{$\vc{A}$}{t}{t}
+    \node[lccost] at (5.4,-1.85) {$t^2$ dot products of length $D$: $\mathcal{O}(t^2D)$};
+    % Row 3: weighted values.
+    \node[lcname] at (-0.3,-3.25) {output};
+    \lcmat{0.2}{-2.8}{\lct}{\lct}{drawred_l!40}{$\vc{A}$}{t}{t}
+    \node[lcop] at (1.7,-3.25) {$\times$};
+    \lcmat{2.25}{-2.8}{\lcd}{\lct}{vcolor!20}{$\vcl{\vc{V}}$}{t}{D}
+    \node[lcop] at (3.35,-3.25) {$=$};
+    \lcmat{3.9}{-2.8}{\lcd}{\lct}{drawblue_l}{}{t}{D}
+    \node[lccost] at (5.4,-3.25) {$t$ rows $\times$ $tD$ each: $\mathcal{O}(t^2D)$};
+\end{tikzpicture}

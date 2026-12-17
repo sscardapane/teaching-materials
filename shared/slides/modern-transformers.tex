@@ -7,6 +7,9 @@
 % Revised 2026-12-11: part slides show only the block, RMSNorm slide, ALiBi
 % and NoPE in the main path, GQA and local/global layers optional, online
 % softmax before an optional FlashAttention section.
+% Revised by Claude (2026-12-17) at Simone's request: prefill, decode, the
+% cost of a layer on t tokens and the KV cache moved to a section before the
+% block components (figure from his blackboard), so MoE comes after decoding.
 
 
 \begin{frame}{A template for a modern block}
@@ -33,6 +36,85 @@
     \SlideSource{\href{https://arxiv.org/abs/1706.03762}{Vaswani et al. (2017)}; \href{https://arxiv.org/abs/2407.21783}{Grattafiori et al., Llama 3 (2024)}; \href{https://arxiv.org/abs/2505.09388}{Yang et al., Qwen3 (2025)}.}
 
 \end{frame}
+
+\section{Prefill and decode}
+
+\begin{frame}{Prefill and decode}
+    \setlength{\parskip}{5pt}
+
+    A language model generates text one token at a time. Answering a prompt
+    of $T$ tokens has two phases: \myalert{prefill} processes the whole prompt
+    in one parallel pass (matrix-matrix products, as in training), then
+    \myalert{decode} runs one pass for every new token $t=T+1,T+2,\ldots$
+    (matrix-vector products), appending it to the input.
+
+    \centering
+    \def\decodemode{full}%
+    \input{../../shared/assets/images/transformers/decode_rows.tex}
+    \par\vspace{0.4em}
+    \justifying
+
+    Only the last output row predicts the next token. Norms, projections and
+    the MLP act on each row separately; only attention mixes the rows.
+
+\end{frame}
+
+\begin{frame}{The cost of one layer on $t$ tokens}
+    \setlength{\parskip}{5pt}
+
+    \centering
+    \input{../../shared/assets/images/transformers/layer_cost.tex}
+    \par\vspace{0.2em}
+    \justifying
+
+    Each head also stores $\vc{A}$, $\mathcal{O}(t^2)$ memory. Prefill pays
+    this once with $t=T$: $\mathcal{O}(TD^2+T^2D)$ time, $\mathcal{O}(T^2)$
+    memory. Without a cache, decoding token $t$ runs the model again on all
+    $t$ tokens, $\mathcal{O}(tD^2+t^2D)$ per layer, to get only the last row.
+
+    \SlideSource{\href{https://arxiv.org/abs/2211.05102}{Pope et al. (2023)}; \href{https://arxiv.org/abs/2402.16363}{Yuan et al., LLM Inference Unveiled (2024)}.}
+
+\end{frame}
+
+\begin{frame}{The KV cache}
+    \setlength{\parskip}{3pt}
+
+    Because of the causal mask, appending token $t$ does not change the past
+    rows in any layer, including their \kc{keys} and \vcl{values}:
+
+    \begin{tcolorbox}[nndsgreen,top=0.5mm,bottom=0.5mm]
+        \textbf{\color{darkgreen}KV cache}: in every layer, we store the
+        \kc{keys} and \vcl{values} of all past tokens, and we compute
+        $\qc{\vc{q}}$, $\kc{\vc{k}}$, $\vcl{\vc{v}}$ only for the new token.
+    \end{tcolorbox}
+
+    \centering
+    \def\decodemode{cache}%
+    \scalebox{0.75}{\input{../../shared/assets/images/transformers/decode_rows.tex}}
+    \par\vspace{0.1em}
+    \justifying
+
+    A step costs $\mathcal{O}(D^2+tD)$ per layer; the cache grows linearly
+    with $t$. Prefill is limited by compute, decode by reading the weights
+    and the cache from GPU memory.
+
+\end{frame}
+
+\begin{whiteframe}{Decoding with a KV cache}
+    \setlength{\abovecaptionskip}{6pt}
+
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.75\textwidth]{images/transformers/book/kv_cache.pdf}
+        \caption{Decoding the fourth token with a KV cache. We only need the
+            last row of the attention matrix (which has no masked entries): the
+            new query $\qc{\vc{q}_4}$ is compared with
+            $\kc{\vc{k}_1},\ldots,\kc{\vc{k}_4}$, of which only $\kc{\vc{k}_4}$
+            and $\vcl{\vc{v}_4}$ are new. For each layer, the cost of a step goes
+            from $\mathcal{O}(tD^2+t^2D)$ to $\mathcal{O}(D^2+tD)$.}
+    \end{figure}
+
+\end{whiteframe}
 
 \section{Normalization}
 
@@ -157,7 +239,7 @@
 
     \smallskip
     This decouples \myalert{total parameters} (capacity) from \myalert{active
-    parameters} (FLOPs per token): e.g., Mixtral~8$\times$7B ($E=8$, $k=2$)
+    parameters} (FLOPs per token, in prefill and at every decode step): e.g., Mixtral~8$\times$7B ($E=8$, $k=2$)
     has $46.7$B total parameters but only $12.9$B active.
 
     \SlideSource{\href{https://arxiv.org/abs/1701.06538}{Shazeer et al. (2017)}; \href{https://arxiv.org/abs/2101.03961}{Fedus et al., Switch Transformers (2022)}; \href{https://arxiv.org/abs/2401.04088}{Jiang et al., Mixtral (2024)}.}
@@ -214,7 +296,8 @@
         \begin{column}{0.48\textwidth}
             \begin{tcolorbox}[nndsgreen,courseheight={moe-inf}{0.30\textheight}]\small
                 \textbf{\color{darkgreen}Compute per token}\par
-                Each token runs only $k$ experts, so FLOPs match a much
+                At every decode step, the new token runs only $k$ experts, so
+                FLOPs match a much
                 smaller dense model (e.g., $37$B active in DeepSeek-V3 instead
                 of $671$B).
             \end{tcolorbox}
@@ -312,69 +395,6 @@
 \section{Attention and inference}
 
 \partslide{Attention}{attn}
-
-\begin{frame}{The cost of attention: prefill and decode}
-    \setlength{\parskip}{5pt}
-
-    Answering a prompt of $T$ tokens happens in two phases:
-    \myalert{prefill} processes the whole prompt in one parallel pass
-    (matrix-matrix products, as in training), then \myalert{decode} runs one
-    pass for every new token $t=T+1,T+2,\ldots$ (matrix-vector products).
-    Without a cache, decoding token $t$ runs the model again on all $t$
-    tokens. Per layer:
-
-    \centering
-    \renewcommand{\arraystretch}{1.35}
-    \begin{tabular}{@{}lcc|cc@{}}
-        & \multicolumn{2}{c|}{\textbf{Prefill} ($T$ tokens)} & \multicolumn{2}{c}{\textbf{Decode} (token $t$)} \\
-        & time & memory & time & memory \\
-        \hline
-        Standard attention (naive) & $\mathcal{O}(TD^2+T^2D)$ & $\mathcal{O}(T^2)$ & $\mathcal{O}(tD^2+t^2D)$ & $\mathcal{O}(t^2)$ \\
-    \end{tabular}
-    \par\vspace{0.6em}
-    \justifying
-
-    $TD^2$ comes from the projections and the MLP, $T^2D$ from the scores,
-    and $T^2$ is the attention matrix $\vc{A}$ of each head. Prefill is
-    limited by compute; decode is limited by reading the weights and the past
-    tokens from GPU memory.
-
-    \SlideSource{\href{https://arxiv.org/abs/2211.05102}{Pope et al. (2023)}; \href{https://arxiv.org/abs/2402.16363}{Yuan et al., LLM Inference Unveiled (2024)}.}
-
-\end{frame}
-
-\begin{frame}{The KV cache}
-    \setlength{\parskip}{6pt}
-
-    During decode, each new token needs the \kc{keys} and \vcl{values} of all
-    the previous tokens, in every layer. Because of the causal mask, they never
-    change, so recomputing them at every step is wasteful:
-
-    \begin{tcolorbox}[nndsgreen]
-        \textbf{\color{darkgreen}KV cache}: in every layer, we store the
-        \kc{keys} and \vcl{values} of all past tokens, and we compute
-        $\qc{\vc{q}}$, $\kc{\vc{k}}$, $\vcl{\vc{v}}$ only for the new token.
-    \end{tcolorbox}
-
-    The cache grows linearly with the number of tokens, in every layer.
-
-\end{frame}
-
-\begin{whiteframe}{Decoding with a KV cache}
-    \setlength{\abovecaptionskip}{6pt}
-
-    \begin{figure}
-        \centering
-        \includegraphics[width=0.75\textwidth]{images/transformers/book/kv_cache.pdf}
-        \caption{Decoding the fourth token with a KV cache. We only need the
-            last row of the attention matrix (which has no masked entries): the
-            new query $\qc{\vc{q}_4}$ is compared with
-            $\kc{\vc{k}_1},\ldots,\kc{\vc{k}_4}$, of which only $\kc{\vc{k}_4}$
-            and $\vcl{\vc{v}_4}$ are new. For each layer, the cost of a step goes
-            from $\mathcal{O}(tD^2+t^2D)$ to $\mathcal{O}(D^2+tD)$.}
-    \end{figure}
-
-\end{whiteframe}
 
 \begin{frame}[fragile]{The KV cache in code}
     \setlength{\parskip}{6pt}
