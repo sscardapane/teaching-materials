@@ -70,7 +70,8 @@
     Each head also stores $\vc{A}$, $\mathcal{O}(t^2)$ memory. Prefill pays
     this once with $t=T$: $\mathcal{O}(TD^2+T^2D)$ time, $\mathcal{O}(T^2)$
     memory. Without a cache, decoding token $t$ runs the model again on all
-    $t$ tokens, $\mathcal{O}(tD^2+t^2D)$ per layer, to get only the last row.
+    $t$ tokens: $\mathcal{O}(tD^2+t^2D)$ per layer, quadratic in $t$, to get
+    only the last row.
 
     \SlideSource{\href{https://arxiv.org/abs/2211.05102}{Pope et al. (2023)}; \href{https://arxiv.org/abs/2402.16363}{Yuan et al., LLM Inference Unveiled (2024)}.}
 
@@ -90,13 +91,14 @@
 
     \centering
     \def\decodemode{cache}%
-    \scalebox{0.75}{\input{../../shared/assets/images/transformers/decode_rows.tex}}
+    \scalebox{0.72}{\input{../../shared/assets/images/transformers/decode_rows.tex}}
     \par\vspace{0.1em}
     \justifying
 
-    A step costs $\mathcal{O}(D^2+tD)$ per layer; the cache grows linearly
-    with $t$. Prefill is limited by compute, decode by reading the weights
-    and the cache from GPU memory.
+    Per layer, a decode step goes from $\mathcal{O}(tD^2+t^2D)$, quadratic in
+    $t$, to \myalert{$\mathcal{O}(D^2+tD)$, linear in $t$}. Decode is then
+    limited by reading the weights and the cache (which grows linearly with
+    $t$) from GPU memory, prefill by compute.
 
 \end{frame}
 
