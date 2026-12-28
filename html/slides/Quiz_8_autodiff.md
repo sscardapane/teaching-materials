@@ -33,7 +33,7 @@ import BeamerFrame from '../components/BeamerFrame.vue'
 
 <BeamerFrame title="How this quiz works">
 
-There are 15 questions in total, each graded 1 to 3 stars based on expected difficulty.
+There are 15 questions in total, each graded 1 to 3 stars based on expected difficulty. Questions 7, 8 and 12 are optional: they ask you to work with inner products and to compute gradients on your own.
 
 <p>You can retry a question as many times as you like, or ask for the solution. Every solution comes with an explanation.</p>
 
@@ -53,7 +53,7 @@ layout: full
 import BeamerFrame from '../components/BeamerFrame.vue'
 
 const options = [
-  { text: String.raw`Numeric differentiation uses the definition with a small, finite displacement.`, correct: true },
+  { text: String.raw`Numeric differentiation applies the definition of derivative with a small, finite displacement.`, correct: true },
   { text: String.raw`Numeric differentiation is exact if the displacement is small enough.` },
   { text: String.raw`Autodiff combines the derivatives of the primitives in a program.`, correct: true },
   { text: String.raw`Autodiff first builds a symbolic formula for the whole gradient.` },
@@ -91,10 +91,12 @@ Consider $f(x)=x_1^2+3x_1x_2$. What is the directional derivative $\partial f(x)
 <QuizInput id="8-q2" kind="number" :expected="13" :tolerance="0" solution="$13$">
 <template #explanation>
 
-The gradient is $\nabla f(x)=(2x_1+3x_2,\;3x_1)=(8,3)$, and $\partial f(x)[u]=\langle\nabla f(x),u\rangle=8\cdot2-3\cdot1=13$. The direction is not normalized: doubling $u$ doubles the result. See [Directional derivatives](https://docs.google.com/presentation/d/1RV6QapVTqQkmM1RO2OfYFU6XjqvxdLVSnTPT65gsISQ/edit#slide=id.h36fc6b1639c6d296_1_4883) and [Gradients are all we need](https://docs.google.com/presentation/d/1RV6QapVTqQkmM1RO2OfYFU6XjqvxdLVSnTPT65gsISQ/edit#slide=id.h36fc6b1639c6d296_1_4892).
+The gradient is $\nabla f(x)=(2x_1+3x_2,\;3x_1)=(8,3)$, and $\partial f(x)[u]=\langle\nabla f(x),u\rangle=8\cdot2-3\cdot1=13$. Note that the result depends on the length of $u$, which is not normalized here: with the unit vector $u/\lVert u\rVert=(2,-1)/\sqrt{5}$ we would get $13/\sqrt{5}\approx5.81$, the slope of $f$ in that direction. See [Directional derivatives](https://docs.google.com/presentation/d/1RV6QapVTqQkmM1RO2OfYFU6XjqvxdLVSnTPT65gsISQ/edit#slide=id.h36fc6b1639c6d296_1_4883) and [Gradients are all we need](https://docs.google.com/presentation/d/1RV6QapVTqQkmM1RO2OfYFU6XjqvxdLVSnTPT65gsISQ/edit#slide=id.h36fc6b1639c6d296_1_4892).
 
 </template>
 </QuizInput>
+
+<div class="quiz-footnote">As in the slides, we assume that the rows of the Jacobian correspond to the outputs, and its columns to the inputs.</div>
 
 </BeamerFrame>
 
@@ -118,6 +120,8 @@ The Jacobian has one row per output and one column per input. By the chain rule 
 </template>
 </QuizInput>
 
+<div class="quiz-footnote">As in the slides, we assume that the rows of the Jacobian correspond to the outputs, and its columns to the inputs.</div>
+
 </BeamerFrame>
 
 ---
@@ -130,8 +134,8 @@ import BeamerFrame from '../components/BeamerFrame.vue'
 const options = [
   { text: String.raw`$\partial f(x)[e_i]$ is the $i$-th row of the Jacobian.` },
   { text: String.raw`$\partial f(x)^*[e_j]$ contains the $j$-th row of the Jacobian.`, correct: true },
-  { text: String.raw`$\langle\partial f(x)[u],v\rangle=\langle u,\partial f(x)^*[v]\rangle$ for all $u,v$.`, correct: true },
-  { text: String.raw`If $m=1$, the VJP with $v=1$ is the gradient.`, correct: true },
+  { text: String.raw`$\langle\partial f(x)[u],v\rangle=\langle u,\partial f(x)^*[v]\rangle$.`, correct: true },
+  { text: String.raw`If $m=1$, the VJP with $v=1$ is $\nabla f(x)$.`, correct: true },
   { text: String.raw`If $f$ is not linear, the JVP is not linear in $u$.` },
   { text: String.raw`In the VJP, $v$ has the same shape as the input $x$.` },
 ]
@@ -139,7 +143,7 @@ const options = [
 
 <BeamerFrame title="4 · JVPs and VJPs  ★★">
 
-Let $f:\mathbb{R}^p\to\mathbb{R}^m$ be differentiable, with $\partial f(x)$ its Jacobian matrix. Which statements are true?
+Let $f:\mathbb{R}^p\to\mathbb{R}^m$ be differentiable, with $\partial f(x)$ its Jacobian matrix, and $u,v$ any two directions. Which statements are true?
 
 <QuizChoice id="8-q4" :options="options" multiple :columns="2">
 <template #explanation>
@@ -148,6 +152,8 @@ The JVP is $\partial f(x)u$ with $u\in\mathbb{R}^p$, so $e_i$ selects a column. 
 
 </template>
 </QuizChoice>
+
+<div class="quiz-footnote">As in the slides, we assume that the rows of the Jacobian correspond to the outputs, and its columns to the inputs.</div>
 
 </BeamerFrame>
 
@@ -171,6 +177,8 @@ We have $Wx=(3,-2)$, so $\phi^\prime(Wx)=(1,0)$. Going from the output to the in
 </template>
 </QuizInput>
 
+<div class="quiz-footnote">As in the slides, we assume that the rows of the Jacobian correspond to the outputs, and its columns to the inputs.</div>
+
 </BeamerFrame>
 
 ---
@@ -193,6 +201,8 @@ Output $i$ is $\sum_k W_{ik}x_k$: it depends only on row $i$ of $W$, with partia
 </template>
 </QuizInput>
 
+<div class="quiz-footnote">As in the slides, we assume that the rows of the Jacobian correspond to the outputs, and its columns to the inputs.</div>
+
 </BeamerFrame>
 
 ---
@@ -212,7 +222,7 @@ const options = [
 ]
 </script>
 
-<BeamerFrame title="7 · Inner products and gradients  ★★">
+<BeamerFrame title="7 · Inner products and gradients (optional)  ★★">
 
 Which statements are true?
 
@@ -234,16 +244,16 @@ layout: full
 import BeamerFrame from '../components/BeamerFrame.vue'
 
 const options = [
-  { text: String.raw`$\partial f(X)[U]=2XU$ for every $X$ and $U$.` },
+  { text: String.raw`$\partial f(X)[U]=2XU$ for all $X,U$.` },
   { text: String.raw`$\partial f(X)^*[V]=VX^\top+X^\top V$.`, correct: true },
-  { text: String.raw`$\partial f(X)^*[V]=VX+XV$ for every $X$ and $V$.` },
-  { text: String.raw`$\partial g(W)^*[y]=yx^\top$, with the same shape as $W$.`, correct: true },
+  { text: String.raw`$\partial f(X)^*[V]=VX+XV$ for all $X,V$.` },
+  { text: String.raw`$\partial g(W)^*[y]=yx^\top$, shaped like $W$.`, correct: true },
   { text: String.raw`Materializing $\partial f(X)$ gives a hyper-matrix with $n^4$ entries.`, correct: true },
   { text: String.raw`$\partial g(W)^*[y]=W^\top y$.` },
 ]
 </script>
 
-<BeamerFrame title="8 · Derivatives with matrices  ★★★">
+<BeamerFrame title="8 · Derivatives with matrices (optional)  ★★★">
 
 Consider $f(X)=X^2$ with $X\sim(n,n)$, whose JVP is $\partial f(X)[U]=UX+XU$, and $g(W)=Wx$. We use $\langle X,Y\rangle=\text{Tr}(X^\top Y)$. Which statements are true?
 
@@ -254,6 +264,8 @@ Matrices do not commute in general, so $UX+XU$ is not $2XU$. For the adjoint, $\
 
 </template>
 </QuizChoice>
+
+<div class="quiz-footnote">As in the slides, we assume that the rows of the Jacobian correspond to the outputs, and its columns to the inputs.</div>
 
 </BeamerFrame>
 
@@ -276,6 +288,8 @@ Each reverse-mode call with $v=e_j$ returns one row, and the Jacobian has $10$ r
 
 </template>
 </QuizInput>
+
+<div class="quiz-footnote">As in the slides, we assume that the rows of the Jacobian correspond to the outputs, and its columns to the inputs.</div>
 
 </BeamerFrame>
 
@@ -307,6 +321,8 @@ Forward-mode can discard the previous values, but it needs one call per input. R
 
 </template>
 </QuizChoice>
+
+<div class="quiz-footnote">As in the slides, we assume that the rows of the Jacobian correspond to the outputs, and its columns to the inputs.</div>
 
 </BeamerFrame>
 
@@ -349,7 +365,7 @@ layout: full
 import BeamerFrame from '../components/BeamerFrame.vue'
 </script>
 
-<BeamerFrame title="12 · A value used twice  ★★">
+<BeamerFrame title="12 · A value used twice (optional)  ★★">
 
 A program computes $u=2x$, then $a=3u$ and $b=u^2$, and returns $y=ab$. Run reverse-mode autodiff by hand at $x=1$, starting from $v=1$. What is the derivative of $y$ with respect to $x$?
 
@@ -479,6 +495,8 @@ The Jacobian is symmetric, so the VJP is $(\text{diag}(y)-yy^\top)v=y\odot v-y\,
 </template>
 </QuizCode>
 
+<div class="quiz-footnote">As in the slides, we assume that the rows of the Jacobian correspond to the outputs, and its columns to the inputs.</div>
+
 </BeamerFrame>
 
 ---
@@ -494,12 +512,12 @@ const items = [
   { id: '8-q4', title: 'JVPs and VJPs', stars: 2, slide: 6 },
   { id: '8-q5', title: 'A VJP by hand', stars: 2, slide: 7 },
   { id: '8-q6', title: 'A sparse Jacobian', stars: 2, slide: 8 },
-  { id: '8-q7', title: 'Inner products and gradients', stars: 2, slide: 9 },
-  { id: '8-q8', title: 'Derivatives with matrices', stars: 3, slide: 10 },
+  { id: '8-q7', title: 'Inner products and gradients (optional)', stars: 2, slide: 9 },
+  { id: '8-q8', title: 'Derivatives with matrices (optional)', stars: 3, slide: 10 },
   { id: '8-q9', title: 'Counting reverse-mode calls', stars: 1, slide: 11 },
   { id: '8-q10', title: 'Forward-mode and reverse-mode', stars: 2, slide: 12 },
   { id: '8-q11', title: 'Inside a PyTorch tensor', stars: 1, slide: 13 },
-  { id: '8-q12', title: 'A value used twice', stars: 2, slide: 14 },
+  { id: '8-q12', title: 'A value used twice (optional)', stars: 2, slide: 14 },
   { id: '8-q13', title: 'Backward on a graph', stars: 2, slide: 15 },
   { id: '8-q14', title: 'Gradient checkpointing', stars: 2, slide: 16 },
   { id: '8-q15', title: 'A VJP without the Jacobian', stars: 3, slide: 17 },

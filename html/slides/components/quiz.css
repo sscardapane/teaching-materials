@@ -70,3 +70,17 @@
 .quiz-explanation p { margin: 0 0 8px; }
 .quiz-explanation p:last-child { margin-bottom: 0; }
 .quiz-explanation a { color: var(--nnds-accent, #8c0000); }
+
+/* Fixed at the bottom of the frame, on the page number line; opaque so that
+   long explanations scroll behind it. */
+.beamer-frame .quiz-footnote {
+  position: absolute;
+  left: 0;
+  right: 60px;
+  bottom: 0;
+  padding: 4px 0 10px 61px;
+  background: var(--nnds-paper, #fdfdfc);
+  color: var(--nnds-ink-soft, #5f7073);
+  font-size: 14px;
+  line-height: 1.3;
+}

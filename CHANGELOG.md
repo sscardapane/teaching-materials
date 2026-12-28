@@ -8,7 +8,9 @@
   choice, six numeric, one shape, one code) for the lecture *Automatic
   differentiation*, up to and including the computational graph slides
   (*Beyond forward- and backward-mode* is not covered). Explanations link to
-  the individual slides of the Google Slides deck by slide id.
+  the individual slides of the Google Slides deck by slide id. After Simone's
+  review: questions 7, 8 and 12 are optional, questions 1 and 2 are reworded,
+  and a footnote states the Jacobian layout (outputs on the rows).
 - The PT03 autodiff solutions are now linked from the NNDS course page (PT06
   there).
 
