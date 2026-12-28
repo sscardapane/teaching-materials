@@ -11,6 +11,10 @@
   the individual slides of the Google Slides deck by slide id. After Simone's
   review: questions 7, 8 and 12 are optional, questions 1 and 2 are reworded,
   and a footnote states the Jacobian layout (outputs on the rows).
+- New self-evaluation quiz `Quiz_9_modern_transformers` (10 questions: four
+  multiple choice, five numeric, one code) for *Modern transformers*, without
+  the optional slides and sliding-window attention. On the NNDS course page
+  *Modern transformers* is now L9 and *Recurrent models* L10.
 - The PT03 autodiff solutions are now linked from the NNDS course page (PT06
   there).
 
