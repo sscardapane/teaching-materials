@@ -33,7 +33,7 @@ import BeamerFrame from '../components/BeamerFrame.vue'
 
 <BeamerFrame title="How this quiz works">
 
-There are 10 questions in total, each graded 1 to 3 stars based on expected difficulty. They do not cover the slides marked as optional, nor sliding-window attention.
+There are 10 questions in total, each graded 1 to 3 stars based on expected difficulty. They do not cover the slides marked as optional, nor sliding-window attention. Question 8 is optional: it asks you to compute the memory of a KV cache.
 
 <p>You can retry a question as many times as you like, or ask for the solution. Every solution comes with an explanation.</p>
 
@@ -64,7 +64,7 @@ const options = [
 
 <BeamerFrame title="1 · Prefill and decode  ★">
 
-A language model answers a prompt of $T$ tokens. Which statements are true?
+A decoder transformer language model answers a prompt of $T$ tokens. Which statements are true?
 
 <QuizChoice id="9-q1" :options="options" multiple :columns="2">
 <template #explanation>
@@ -166,19 +166,28 @@ layout: full
 
 <script setup>
 import BeamerFrame from '../components/BeamerFrame.vue'
+
+const options = [
+  { text: String.raw`The normalizations come before the attention and before the MLP.`, correct: true },
+  { text: String.raw`The normalizations subtract the mean of each token.` },
+  { text: String.raw`Positional embeddings are added to the input of every block.` },
+  { text: String.raw`In SwiGLU, a second projection of the input acts as a gate.`, correct: true },
+  { text: String.raw`To keep $8D^2$ parameters, SwiGLU uses a hidden size below $4D$.`, correct: true },
+  { text: String.raw`The gate of SwiGLU mixes different tokens.` },
+]
 </script>
 
-<BeamerFrame title="5 · Rotating a query and a key  ★★">
+<BeamerFrame title="5 · Inside a modern block  ★★">
 
-With $D_k=2$, RoPE rotates each vector by $30^\circ$ per position. Before the rotation, the query $\mathbf{q}$ and the key $\mathbf{k}$ have norm $1$ and form angles of $20^\circ$ and $50^\circ$ with the first axis. The query is at position $7$, the key at position $4$. What is the dot product of the two vectors **after** the rotation?
+Consider a modern transformer block with RMSNorm, RoPE and a SwiGLU MLP. Which statements are true?
 
-<QuizInput id="9-q5" kind="number" :expected="0.5" :tolerance="0.005" solution="$0.5$">
+<QuizChoice id="9-q5b" :options="options" multiple :columns="2">
 <template #explanation>
 
-The query moves to $20^\circ+7\cdot30^\circ=230^\circ$, and the key to $50^\circ+4\cdot30^\circ=170^\circ$. Both still have norm $1$, so the dot product is $\cos(60^\circ)=0.5$. Moving both tokens by the same number of positions gives the same result. See [Visualizing RoPE](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_modern_transformers.pdf#page=13) and [RoPE for all pairs](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_modern_transformers.pdf#page=14).
+RMSNorm only divides by the norm. RoPE adds nothing to the input: it rotates queries and keys inside the attention. SwiGLU has three matrices instead of two, so $M\approx\frac{2}{3}\cdot4D$ keeps the $8D^2$ parameters of the original MLP. See [RMSNorm](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_modern_transformers.pdf#page=8), [SwiGLU](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_modern_transformers.pdf#page=22) and [One modern block](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_modern_transformers.pdf#page=42).
 
 </template>
-</QuizInput>
+</QuizChoice>
 
 </BeamerFrame>
 
@@ -243,7 +252,7 @@ layout: full
 import BeamerFrame from '../components/BeamerFrame.vue'
 </script>
 
-<BeamerFrame title="8 · Memory of the KV cache  ★★">
+<BeamerFrame title="8 · Memory of the KV cache (optional)  ★★">
 
 A model has $N=50$ layers and $D=2000$, and stores each number in $2$ bytes. Its weights take $5$ GB of a GPU with $24$ GB. How many sequences of $T=5000$ tokens can we keep in the cache at the same time? (Use $1$ GB $=10^9$ bytes, and ignore any other use of the memory.)
 
@@ -356,10 +365,10 @@ const items = [
   { id: '9-q2', title: 'The KV cache', stars: 2, slide: 4 },
   { id: '9-q3', title: 'RMSNorm by hand', stars: 1, slide: 5 },
   { id: '9-q4', title: 'Rotary positional embeddings', stars: 2, slide: 6 },
-  { id: '9-q5', title: 'Rotating a query and a key', stars: 2, slide: 7 },
+  { id: '9-q5b', title: 'Inside a modern block', stars: 2, slide: 7 },
   { id: '9-q6', title: 'ALiBi and NoPE', stars: 2, slide: 8 },
   { id: '9-q7', title: 'Active parameters', stars: 2, slide: 9 },
-  { id: '9-q8', title: 'Memory of the KV cache', stars: 2, slide: 10 },
+  { id: '9-q8', title: 'Memory of the KV cache (optional)', stars: 2, slide: 10 },
   { id: '9-q9', title: 'Attention in two chunks', stars: 3, slide: 11 },
   { id: '9-q10', title: 'A decode step in NumPy', stars: 3, slide: 12 },
 ]
