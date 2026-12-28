@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-28
+
+> [!note] Written by Claude (2026-12-28)
+
+- New self-evaluation quiz `Quiz_8_autodiff` (15 questions: seven multiple
+  choice, six numeric, one shape, one code) for the lecture *Automatic
+  differentiation*, up to and including the computational graph slides
+  (*Beyond forward- and backward-mode* is not covered). Explanations link to
+  the individual slides of the Google Slides deck by slide id.
+- The PT03 autodiff solutions are now linked from the NNDS course page (PT06
+  there).
+
 ## 2026-12-17
 
 > [!note] Written by Claude (2026-12-17)
