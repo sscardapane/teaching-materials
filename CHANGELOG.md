@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29
+
+> [!note] Written by Claude (2026-12-29)
+
+- New self-evaluation quiz `Quiz_10_recurrent_models` (10 questions: five
+  multiple choice, four numeric, one code) for *Recurrent models*, without the
+  linearized transformer. Questions 8, 9 and 10, on structured SSMs and the
+  sections after them, are optional. Every NNDS 2026 lecture from L2 on now has
+  a quiz.
+
 ## 2026-12-28
 
 > [!note] Written by Claude (2026-12-28)
