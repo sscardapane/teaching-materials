@@ -86,7 +86,13 @@ import BeamerFrame from '../components/BeamerFrame.vue'
 
 <BeamerFrame title="2 · Counting parameters  ★">
 
-A vanilla recurrent layer has tokens of size $D=3$, a state of size $E=4$ and outputs of size $O=2$. It includes the skip matrix $\mathbf{W}_{\mathrm{skip}}$ and has no biases. How many parameters does it have?
+Consider a vanilla recurrent layer without biases:
+
+$$
+\mathbf{s}_t=\phi(\mathbf{A}\mathbf{s}_{t-1}+\mathbf{B}\mathbf{x}_t) \,,\qquad \mathbf{h}_t=\mathbf{C}\mathbf{s}_t+\mathbf{W}_{\mathrm{skip}}\mathbf{x}_t \,.
+$$
+
+The tokens have size $D=3$, the state $E=4$ and the outputs $O=2$. How many parameters does the layer have?
 
 <QuizInput id="10-q2" kind="number" :expected="42" :tolerance="0" solution="$42$">
 <template #explanation>
@@ -145,7 +151,7 @@ const options = [
 
 <BeamerFrame title="4 · Training a recurrent layer  ★★">
 
-We train a vanilla recurrent layer with backpropagation through time (BPTT). Which statements are true?
+We train a vanilla recurrent layer, $\mathbf{s}_t=\phi(\mathbf{A}\mathbf{s}_{t-1}+\mathbf{B}\mathbf{x}_t)$, with backpropagation through time (BPTT). Which statements are true?
 
 <QuizChoice id="10-q4" :options="options" multiple :columns="2">
 <template #explanation>
@@ -165,7 +171,7 @@ layout: full
 import BeamerFrame from '../components/BeamerFrame.vue'
 
 const options = [
-  { text: String.raw`Between tokens $k$ and $t$, we multiply $t-k$ Jacobians.`, correct: true },
+  { text: String.raw`Backpropagating from $\mathbf{s}_t$ to $\mathbf{s}_k$ multiplies $t-k$ Jacobians.`, correct: true },
   { text: String.raw`With ReLU activations, the gradient cannot explode.` },
   { text: String.raw`With $\tanh$ and $\Vert\mathbf{A}\Vert<1$, the gradient vanishes over long distances.`, correct: true },
   { text: String.raw`With $\tanh$ and $\Vert\mathbf{A}\Vert>1$, the gradient always explodes.` },
@@ -176,12 +182,12 @@ const options = [
 
 <BeamerFrame title="5 · Vanishing and exploding gradients  ★★">
 
-Which statements are true?
+In a vanilla layer, $\mathbf{s}_t=\phi(\mathbf{A}\mathbf{s}_{t-1}+\mathbf{B}\mathbf{x}_t)$. Which statements are true?
 
 <QuizChoice id="10-q5" :options="options" multiple :columns="2">
 <template #explanation>
 
-Each Jacobian is the product of an activation factor and $\mathbf{A}$. The ReLU factor is at most $1$, but $\mathbf{A}$ can still make the product grow. With $\tanh$ and $\Vert\mathbf{A}\Vert>1$ the gradient can explode, but saturated units can also make it vanish. Clipping only rescales gradients that are too large. See [Vanishing and exploding gradients](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_recurrent_models.pdf#page=22) and [Why it is worse in recurrent layers](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_recurrent_models.pdf#page=23).
+Each Jacobian is the product of an activation factor and $\mathbf{A}$. The ReLU factor is at most $1$, but $\mathbf{A}$ can still make the product grow. With $\tanh$ and $\Vert\mathbf{A}\Vert>1$, saturated units can still make it vanish. Clipping only rescales large gradients. See [Vanishing and exploding gradients](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_recurrent_models.pdf#page=22) and [Why it is worse in recurrent layers](https://sscardapane.github.io/teaching-materials/pdf/nnds/Lecture_recurrent_models.pdf#page=23).
 
 </template>
 </QuizChoice>
@@ -259,7 +265,7 @@ const solution = [
 
 <BeamerFrame title="7 · A gated layer in NumPy  ★★★">
 
-Implement the transition of a Li-GRU layer over a sequence, with $\phi=\tanh$, gate $\sigma(\mathbf{V}\mathbf{s}_{t-1}+\mathbf{U}\mathbf{x}_t)$ and $\mathbf{s}_0=\mathbf{0}$.
+Implement the transition of a Li-GRU layer over a sequence. The new values are $\tanh(\mathbf{A}\mathbf{s}_{t-1}+\mathbf{B}\mathbf{x}_t)$, the gate is $\sigma(\mathbf{V}\mathbf{s}_{t-1}+\mathbf{U}\mathbf{x}_t)$, and $\mathbf{s}_0=\mathbf{0}$.
 
 <QuizCode id="10-q7" :initial-code="initialCode" :tests="tests" :solution="solution" :code-rows="7">
 <template #explanation>
@@ -290,7 +296,7 @@ const options = [
 
 <BeamerFrame title="8 · Structured SSMs (optional)  ★★">
 
-We remove the nonlinearity from the transition of a recurrent layer. Which statements are true?
+We remove the nonlinearity from a recurrent layer: $\mathbf{s}_t=\mathbf{A}\mathbf{s}_{t-1}+\mathbf{B}\mathbf{x}_t$, where $\mathbf{A}$ has eigenvalues $\lambda_i$. Which statements are true?
 
 <QuizChoice id="10-q8" :options="options" multiple :columns="2">
 <template #explanation>
